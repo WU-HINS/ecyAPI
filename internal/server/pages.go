@@ -146,22 +146,33 @@ func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "docs.html", map[string]any{"Categories": cats, "Endpoints": endpoints})
 }
 
-// galleryImage 图库页图片。Thumb 走压缩预览（?w=480），
-// 点击放大查看时才加载原图 URL。
-type galleryImage struct {
-	URL   string
-	Thumb string
+// galleryGroupView 侧栏里的虚拟分组。
+type galleryGroupView struct {
+	Name  string
+	Label string
+	Count int
 }
 
-// handleGallery 渲染图库页。后台设置为隐藏的分类不展示、不可访问。
+// galleryCacheKeyName 缓存文件名：把可能含斜杠/控制字符的分类名压成安全名字。
+func galleryCacheKeyName(cat, group string) string {
+	if group != "" {
+		return "g@" + group
+	}
+	if cat == "" {
+		return "_root"
+	}
+	r := strings.NewReplacer("/", "_", "\\", "_", "\x01", "L-", " ", "_", ":", "_")
+	return r.Replace(cat)
+}
+
+// handleGallery 渲染图库页壳：左侧分类树 + 右侧瀑布流。
 //
-// 图库要「展示全部」：单次渲染 5 万张约 2 秒、8MB，100 并发不可能各自渲染。
-// 因此渲染结果按「索引代次 + 隐藏集合 + 抽样上限」落盘缓存：
-//   - 命中：直接 sendfile，不占渲染名额，100 并发只是带宽问题；
-//   - 未命中：一个请求渲染，其余等待缓存出现（最多 ECY_GALLERY_WAIT），超时才 503。
+// 图片不再服务端渲染进 HTML（百万级图片不可能塞进一个页面），
+// 改由前端按需请求 /api/images 分页加载；壳本身很小，按（代次+隐藏集合）落盘缓存。
 func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 	hidden := s.galleryHiddenSet()
-	all := s.sortedCategories(r.Context())
+	ctx := r.Context()
+	all := s.sortedCategories(ctx)
 	cats := make([]string, 0, len(all))
 	for _, c := range all {
 		if !hidden[c] {
@@ -172,27 +183,31 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusInternalServerError, "gallery.html", map[string]any{"LoadError": true})
 		return
 	}
-	current := r.URL.Query().Get("category")
-	if !contains(cats, current) {
-		current = cats[0]
+	group := r.URL.Query().Get("group")
+	curPath := r.URL.Query().Get("category")
+	if group == "" {
+		if curPath == "" || hidden[curPath] {
+			curPath = cats[0]
+		} else if curPath != "@all" {
+			counts := s.categoryCountMap(ctx)
+			if _, _, ok := s.apiMembers(ctx, curPath, "", hidden, counts); !ok {
+				curPath = cats[0]
+			}
+		}
 	}
 
-	// 1) 缓存命中：直接输出。
 	gen := s.st.Generation()
-	dir, name := s.galleryCacheKey(current, gen)
+	dir, name := s.galleryCacheKey(galleryCacheKeyName(curPath, group), gen)
 	cachePath := filepath.Join(s.galleryCacheRoot(), dir, name)
 	if s.serveGalleryCache(w, r, cachePath) {
 		return
 	}
 
-	// 2) 未命中：内存越接近红线，控制越严（p≥0.9 直接拒绝新渲染）。
 	if s.mem.Permits() == 0 {
 		w.Header().Set("Retry-After", "5")
 		http.Error(w, "服务繁忙（内存压力），请稍后重试", http.StatusServiceUnavailable)
 		return
 	}
-	// 名额争用时不排长队：要么拿到名额自己渲染，要么等别人渲染完直接命中缓存。
-	// 这样冷启动瞬间的 100 并发只会产生「2 个渲染 + 98 个等待命中」，而不是 98 个 503。
 	waitDur := time.Duration(s.cfg.GalleryWaitSeconds) * time.Second
 	deadline := time.Now().Add(waitDur)
 	acquired := s.galleryGate.tryAcquire()
@@ -205,18 +220,15 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 	}
 	if !acquired {
 		w.Header().Set("Retry-After", strconv.Itoa(s.cfg.GalleryWaitSeconds))
-		http.Error(w, "图库正在渲染大分类，请稍后重试", http.StatusServiceUnavailable)
+		http.Error(w, "图库正在渲染，请稍后重试", http.StatusServiceUnavailable)
 		return
 	}
 	defer s.galleryGate.release()
-
-	// 拿到名额后再查一次：排队期间可能已被上一个渲染者填好。
 	if s.serveGalleryCache(w, r, cachePath) {
 		return
 	}
 
-	// 3) 真正渲染（与后台预热共用同一段逻辑）。
-	body, err := s.buildGalleryPage(r.Context(), current, cats)
+	body, err := s.buildGalleryPageFor(ctx, curPath, group, cats)
 	if err != nil {
 		if errors.Is(err, errGalleryBusy) {
 			w.Header().Set("Retry-After", "5")
@@ -226,61 +238,89 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
 	}
+	s.writeGalleryCache(cachePath, body)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }
 
-// buildGalleryPage 渲染并落盘指定分类的图库页（供请求路径与后台预热共用）。
-func (s *Server) buildGalleryPage(ctx context.Context, current string, cats []string) ([]byte, error) {
-	done := s.beginRender(current)
+// buildGalleryPage 供后台预热调用：渲染单个分类的图库页壳。
+func (s *Server) buildGalleryPage(ctx context.Context, cat string, cats []string) ([]byte, error) {
+	return s.buildGalleryPageFor(ctx, cat, "", cats)
+}
+
+// buildGalleryPageFor 渲染图库页壳（不落盘，由调用方决定缓存）。
+func (s *Server) buildGalleryPageFor(ctx context.Context, curPath, group string, cats []string) ([]byte, error) {
+	done := s.beginRender(curPath)
 	defer done()
+	hidden := s.galleryHiddenSet()
 	counts := s.categoryCountMap(ctx)
-	total, err := s.st.CountWith(ctx, current, store.OrientationAny)
-	if err != nil {
-		total = 0
+	members, label, ok := s.apiMembers(ctx, curPath, group, hidden, counts)
+	if !ok {
+		members = []string{cats[0]}
+		label = displayLabel(cats[0])
+		curPath = cats[0]
 	}
-	if !s.mem.Allow(int64(total) * 400) {
-		return nil, errGalleryBusy
+	total := 0
+	for _, m := range members {
+		if n, err := s.st.CountWith(ctx, m, store.OrientationAny); err == nil {
+			total += n
+		}
 	}
-	var rows []store.Row
-	if s.cfg.GalleryMax > 0 && total > s.cfg.GalleryMax {
-		rows, err = s.st.RandomWith(ctx, current, s.cfg.GalleryMax, store.OrientationAny)
-	} else {
-		rows, err = s.st.Links(ctx, current)
-	}
-	if err != nil {
-		rows = nil
-	}
-	images := make([]galleryImage, 0, len(rows))
-	for _, row := range rows {
-		images = append(images, galleryImage{URL: row.Link, Thumb: row.Link + "?w=480"})
-	}
-	type cat struct {
-		Name  string
-		Count int
-	}
-	catList := make([]cat, 0, len(cats))
+	mainRoot, libs := s.buildTree(ctx, cats, counts)
+	allCount := 0
 	for _, c := range cats {
-		catList = append(catList, cat{Name: c, Count: counts[c]})
+		allCount += s.st.OwnCount(ctx, c)
+	}
+	markActive(mainRoot, curPath)
+	for _, l := range libs {
+		markActive(l, curPath)
+		l.Active = l.Path == curPath
+	}
+	mainRoot.Active = curPath == ""
+	var groups []galleryGroupView
+	for _, g := range s.groupsSnapshot().list {
+		ms := filterVisible(g.Categories, hidden)
+		if len(ms) == 0 {
+			continue
+		}
+		cnt := 0
+		for _, m := range ms {
+			if n, err := s.st.CountWith(ctx, m, store.OrientationAny); err == nil {
+				cnt += n
+			}
+		}
+		gl := g.Label
+		if gl == "" {
+			gl = g.Name
+		}
+		groups = append(groups, galleryGroupView{Name: g.Name, Label: gl, Count: cnt})
 	}
 	data := map[string]any{
-		"Current":    current,
-		"Images":     images,
-		"Total":      total,
-		"Shown":      len(images),
-		"Sampled":    total > len(images),
-		"Categories": catList,
-		"LoadError":  false,
+		"Current":      label,
+		"CurrentPath":  curPath,
+		"CurrentGroup": group,
+		"Total":        total,
+		"Categories":   len(cats),
+		"Main":         mainRoot,
+		"Libs":         libs,
+		"Groups":       groups,
+		"AllCount":     allCount,
+		"LoadError":    false,
 	}
-	body, err := s.renderGalleryHTML(data)
-	if err != nil {
-		return nil, err
+	return s.renderGalleryHTML(data)
+}
+
+// markActive 递归标记当前选中节点（用于侧栏高亮）。
+func markActive(n *apiNode, path string) {
+	if n == nil {
+		return
 	}
-	dir, name := s.galleryCacheKey(current, s.st.Generation())
-	s.writeGalleryCache(filepath.Join(s.galleryCacheRoot(), dir, name), body)
-	return body, nil
+	n.Active = n.Path == path && path != ""
+	for _, c := range n.Children {
+		markActive(c, path)
+	}
 }
 
 // galleryHiddenList 返回隐藏分类的稳定副本（用于缓存键）。

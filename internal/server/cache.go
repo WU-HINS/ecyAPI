@@ -285,9 +285,11 @@ func (s *Server) prewarmGallery(cat string) error {
 		if !s.galleryGate.tryAcquireWhenIdle() {
 			return errPrewarmBusy // 有请求在渲染：让路，稍后再来
 		}
-		_, err := s.buildGalleryPage(context.Background(), cat, cats)
+		body, err := s.buildGalleryPage(context.Background(), cat, cats)
 		s.galleryGate.release()
 		if err == nil {
+			dir, name := s.galleryCacheKey(galleryCacheKeyName(cat, ""), s.st.Generation())
+			s.writeGalleryCache(filepath.Join(s.galleryCacheRoot(), dir, name), body)
 			return nil
 		}
 		if errors.Is(err, errGalleryBusy) {

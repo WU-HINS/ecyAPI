@@ -198,6 +198,12 @@ type Store interface {
 	AbsPath(category, file string) (string, bool)
 	// LinksPage 分页返回图片列表，避免大分类一次性复制全部记录。
 	LinksPage(ctx context.Context, category string, offset, limit int) (rows []Row, total int, err error)
+	// LinksPageWith 同 LinksPage，但可按方向过滤。
+	LinksPageWith(ctx context.Context, category string, offset, limit int, want Orientation) (rows []Row, total int, err error)
+	// OwnCount 该目录自身直接包含的图片数（不含子目录聚合）。
+	OwnCount(ctx context.Context, category string) int
+	// PageMembers 把若干分类当成一个整体分页 (lib 根/容器节点用)。
+	PageMembers(ctx context.Context, members []string, offset, limit int, want Orientation) (rows []Row, total int, err error)
 	// Verify 校验文件是否仍在磁盘上；不存在时从内存索引里摘掉并返回 false，
 	// 供 302 前做一次「目标是否还活着」的确认。
 	Verify(ctx context.Context, category, name string) bool
