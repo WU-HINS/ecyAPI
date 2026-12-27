@@ -11,7 +11,7 @@ import (
 	"ecyapi/internal/config"
 )
 
-// TestGallerySampling 图库按上限随机抽样，不再把整个分类搬进内存。
+// TestGallerySampling 分页模型：壳不内嵌图片，接口始终返回真实总数（不再抽样）。
 func TestGallerySampling(t *testing.T) {
 	dir := t.TempDir()
 	oldWd, _ := os.Getwd()
@@ -41,8 +41,8 @@ func TestGallerySampling(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/img", nil))
 	body := rec.Body.String()
-	if n := strings.Count(body, "class=\"image-card\""); n != 50 {
-		t.Fatalf("图库渲染了 %d 张，期望 50 张（上限）", n)
+	if strings.Contains(body, "class=\"image-card\"") {
+		t.Fatalf("图库壳不应内嵌图片卡片")
 	}
 	total, err := s.st.Count(t.Context(), "big")
 	if err != nil {

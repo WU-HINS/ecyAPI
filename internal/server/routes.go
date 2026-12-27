@@ -907,6 +907,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /docs", s.handleDocs)
 	mux.HandleFunc("GET /img", s.handleGallery)
 	mux.HandleFunc("GET /json", s.handleJSON)
+	// 图库前端 JSON API
+	mux.HandleFunc("GET /api/tree", s.handleAPITree)
+	mux.HandleFunc("GET /api/images", s.handleAPIImages)
+	mux.HandleFunc("GET /api/stats", s.handleAPIStats)
 	// 多图库：/lib/<库名>/... 剥离前缀后交给同一套路由处理
 	mux.HandleFunc("GET /lib/", func(w http.ResponseWriter, r *http.Request) {
 		lib, rest, ok := libPrefix(r.URL.Path)

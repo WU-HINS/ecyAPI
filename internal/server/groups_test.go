@@ -321,11 +321,14 @@ func TestCategorySearchUI(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("图库应 200，得到 %d", rec2.Code)
 	}
-	if !strings.Contains(rec2.Body.String(), `id="catSearch"`) {
-		t.Fatal("图库缺少分类搜索框")
+	if !strings.Contains(rec2.Body.String(), `id="q"`) {
+		t.Fatal("图库缺少目录搜索框")
 	}
-	if !strings.Contains(rec2.Body.String(), `id="categoryTabs"`) {
-		t.Fatal("图库分类区缺少 id=categoryTabs")
+	if !strings.Contains(rec2.Body.String(), `id="nav"`) {
+		t.Fatal("图库缺少目录树")
+	}
+	if !strings.Contains(rec2.Body.String(), `id="grid"`) {
+		t.Fatal("图库缺少瀑布流容器")
 	}
 }
 

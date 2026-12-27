@@ -1,331 +1,284 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>后台管理</title>
-    <style>
-        /* ===== 设计令牌（取自 Marvis UI 风格） ===== */
-        :root {
-            --bg: #f7f7f8; --card: #ffffff;
-            --ink: #1c1c1e; --ink-2: #71717a; --ink-3: #a1a1aa;
-            --line: rgba(0,0,0,.06); --line-2: rgba(0,0,0,.09);
-            --hover: rgba(0,0,0,.045);
-            --accent: #3b5bff;
-            --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
-            --shadow-md: 0 1px 3px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
-            --ease: cubic-bezier(.22,1,.36,1);
-            --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
-            --danger: #e5484d;
-        }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-            background: var(--bg); color: var(--ink); font-size: 14px;
-            -webkit-font-smoothing: antialiased;
-        }
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.14); border-radius: 99px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        button { font-family: inherit; border: none; background: none; cursor: pointer; color: inherit; }
-        input, textarea, select { font-family: inherit; border: none; outline: none; color: inherit; }
-        :focus-visible { outline: 2px solid rgba(59,91,255,.5); outline-offset: 2px; border-radius: 6px; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>管理后台 · ecyAPI</title>
+<style>
+:root{
+  --bg:#f6f5f3; --panel:#fff; --panel-2:#fbfaf8; --ink:#1f2328; --ink-2:#5b6470; --ink-3:#8b94a0;
+  --line:#e7e4df; --line-2:#d9d5ce; --accent:#e8663d; --accent-ink:#fff; --accent-soft:rgba(232,102,61,.12);
+  --ok:#1a8a4a; --ok-soft:rgba(26,138,74,.12); --danger:#d23f31; --danger-soft:rgba(210,63,49,.1);
+  --warn:#b7791f; --warn-soft:#fffaf0; --warn-line:#f0c36d;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px -12px rgba(16,24,40,.16);
+  --shadow-sm:0 1px 2px rgba(16,24,40,.06);
+  --radius:14px; --radius-sm:10px; --ease:cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#111317; --panel:#191c21; --panel-2:#15181c; --ink:#e8eaed; --ink-2:#a4adb8; --ink-3:#7c8591;
+    --line:#2a2f37; --line-2:#343a44; --accent:#ff7a4d; --accent-soft:rgba(255,122,77,.16);
+    --ok:#4cc38a; --ok-soft:rgba(76,195,138,.14); --danger:#ff6b5e; --danger-soft:rgba(255,107,94,.12);
+    --warn:#e0a84c; --warn-soft:#241f17; --warn-line:#6b5220;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -16px rgba(0,0,0,.8);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;
+  background:var(--panel-2);border:1px solid var(--line);padding:1px 5px;border-radius:6px}
+::selection{background:var(--accent-soft)}
 
-        /* ===== 侧边栏：漂浮白卡 ===== */
-        #app { display: flex; min-height: 100vh; }
-        #sidebar {
-            width: 224px; flex-shrink: 0; user-select: none; position: sticky; top: 0;
-            height: 100vh; margin: 14px 0 14px 14px;
-            background: #fff; border-radius: 20px;
-            border: 1px solid rgba(0,0,0,.04);
-            box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 12px 32px rgba(0,0,0,.05);
-            display: flex; flex-direction: column; padding: 18px 12px 12px;
-            overflow-y: auto;
-        }
-        .brand { display: flex; align-items: center; gap: 8px; padding: 2px 10px 14px; }
-        .brand-mark {
-            width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
-            background: linear-gradient(135deg, #3b5bff, #7a5cff);
-            display: grid; place-items: center; box-shadow: 0 3px 8px rgba(59,91,255,.3);
-        }
-        .brand b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-        .brand .badge {
-            font-size: 10px; font-weight: 600; color: var(--ink-2); background: #f4f4f5;
-            border-radius: 99px; padding: 2px 8px; letter-spacing: .04em; flex-shrink: 0; white-space: nowrap;
-        }
-        .nav { display: flex; flex-direction: column; gap: 2px; }
-        .nav-label { font-size: 11px; color: var(--ink-3); padding: 18px 10px 6px; font-weight: 600; letter-spacing: .06em; }
-        .nav-item {
-            display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
-            font-size: 13.5px; font-weight: 500; color: #3f3f46; text-align: left; width: 100%;
-            transition: background .18s var(--ease), color .18s;
-        }
-        .nav-item:hover { background: #f6f6f7; }
-        .nav-item.active { background: #f0f0f2; color: var(--ink); font-weight: 600; }
-        .nav-item svg { flex-shrink: 0; }
-        .side-footer {
-            display: flex; align-items: center; gap: 9px; margin-top: auto; padding-top: 12px; flex-shrink: 0;
-        }
-        .side-footer .who { font-size: 13px; font-weight: 500; flex: 1; min-width: 0; text-align: left; }
-        .logout-btn {
-            font-size: 12.5px; color: var(--ink-2); border: 1px solid var(--line-2);
-            border-radius: 8px; padding: 5px 12px; font-weight: 600;
-            box-shadow: var(--shadow-sm); transition: background .15s, color .15s;
-        }
-        .logout-btn:hover { background: #fdeaea; color: var(--danger); }
+/* ---------- 登录 ---------- */
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login-card{width:min(380px,94vw);background:var(--panel);border:1px solid var(--line);
+  border-radius:20px;padding:30px 28px;box-shadow:var(--shadow)}
+.login-card .brand-mark{width:34px;height:34px}
+.login-card h1{font-size:19px;margin:0 0 2px;font-weight:700;letter-spacing:-.01em}
 
-        /* ===== 主区域 ===== */
-        #main { flex: 1; min-width: 0; padding: 30px 34px 48px; }
-        .view { display: none; flex-direction: column; gap: 18px; max-width: 960px; }
-        .view.show { display: flex; animation: viewIn .32s var(--ease); }
-        @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-        .page-head h1 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
-        .page-head p { font-size: 13px; color: var(--ink-2); margin-top: 5px; line-height: 1.6; }
-        .panel {
-            background: var(--card); border-radius: var(--r-lg); padding: 20px 22px;
-            box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 6px 18px rgba(0,0,0,.04);
-        }
-        .panel h3 {
-            font-size: 14.5px; font-weight: 700; margin-bottom: 14px;
-            display: flex; align-items: center; gap: 8px;
-        }
-        .panel h3 .hint { font-size: 12px; color: var(--ink-3); font-weight: 400; margin-left: auto; }
+/* ---------- 外壳 ---------- */
+#app{display:flex;min-height:100vh}
+#sidebar{width:252px;flex:0 0 252px;position:sticky;top:0;height:100vh;overflow-y:auto;
+  background:var(--panel);border-right:1px solid var(--line);padding:16px 12px 14px;
+  display:flex;flex-direction:column;gap:2px;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 4px}
+.brand-mark{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),#ff9d6b);flex:0 0 26px}
+.brand b{font-size:15.5px;letter-spacing:-.01em}
+.brand .badge{margin-left:2px}
+.brand-sub{padding:0 8px 10px;font-size:11px;letter-spacing:.06em;color:var(--ink-3)}
+.nav-label{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--ink-3);
+  text-transform:uppercase;padding:14px 8px 6px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;
+  border-radius:10px;border:none;background:none;color:var(--ink-2);font:inherit;cursor:pointer;
+  transition:background .15s var(--ease),color .15s var(--ease)}
+.nav-item:hover{background:var(--panel-2);color:var(--ink)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav-item svg{flex:0 0 16px;opacity:.85}
+.side-footer{margin-top:auto;padding:12px 8px 2px;display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3)}
+.logout-btn{color:var(--ink-2);font-size:12.5px}
+.logout-btn:hover{color:var(--danger)}
+#main{flex:1;min-width:0;padding:26px 30px 60px}
+.view{display:none;max-width:1040px;margin:0 auto}
+.view.show{display:block;animation:viewIn .22s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-        /* 表单 */
-        .field { margin-bottom: 13px; }
-        .field label { display: block; font-size: 12.5px; font-weight: 600; color: #3f3f46; margin-bottom: 6px; }
-        .field input[type=text], .field input[type=password], .field select, .field textarea {
-            width: 100%; padding: 8px 12px; font-size: 13.5px; color: var(--ink);
-            background: #f4f4f5; border-radius: 10px; border: 1px solid transparent;
-            transition: background .2s, box-shadow .2s;
-        }
-        .field input:focus, .field select:focus, .field textarea:focus {
-            background: #eef0f3; box-shadow: 0 0 0 2px rgba(59,91,255,.12);
-        }
-        .field textarea { resize: vertical; min-height: 58px; line-height: 1.6; }
-        .field ::placeholder { color: #b8b8bf; }
-        .field select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
-        .field-desc { font-size: 12px; color: var(--ink-3); margin-top: 5px; line-height: 1.65; }
-        .btn {
-            padding: 8px 22px; background: var(--ink); color: #fff; border-radius: 10px;
-            font-size: 13px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.16);
-            transition: transform .15s var(--ease), box-shadow .15s, background .15s;
-        }
-        .btn:hover { box-shadow: 0 6px 16px rgba(0,0,0,.2); }
-        .btn:active { transform: scale(.96); }
-        .btn.danger { background: var(--danger); }
-        .btn.ghost {
-            background: #fff; color: var(--ink); border: 1px solid var(--line-2);
-            box-shadow: var(--shadow-sm);
-        }
-        .btn.ghost:hover { background: #f6f6f7; box-shadow: var(--shadow-sm); }
-        .btn.ghost.danger { color: var(--danger); background: #fff; }
-        .btn:disabled { background: #e0e0e4; box-shadow: none; cursor: not-allowed; }
-        .btn.ghost.vis-restore { background: #2e7d32; color: #fff; border: none; }
-        .btn.ghost.vis-restore:hover { background: #256428; }
-        .row { display: flex; gap: 14px; flex-wrap: wrap; }
-        .row .field { flex: 1; min-width: 180px; }
-        .form-actions { margin-top: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* ---------- 页面头 / 面板 ---------- */
+.page-head{margin-bottom:16px}
+.page-head h1{font-size:21px;font-weight:700;letter-spacing:-.015em;margin:0 0 4px}
+.page-head p{margin:0 0 6px;color:var(--ink-2);font-size:13.5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.panel h3{font-size:14.5px;font-weight:650;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h3 .hint{font-weight:400}
+.hint{font-size:12px;color:var(--ink-3);font-weight:400}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:5px}
+.field input[type=text],.field input[type=password],.field input[type=number],.field input[type=url],
+.field select,.field textarea{width:100%;padding:9px 11px;border:1px solid var(--line-2);border-radius:var(--radius-sm);
+  background:var(--panel-2);color:var(--ink);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:var(--panel)}
+.field textarea{resize:vertical;min-height:64px}
+.field input[type=checkbox]{width:auto}
+.field div[style*="display:flex"] input{flex:1}
+.field-desc{font-size:12px;color:var(--ink-3);line-height:1.7;display:block;margin-top:4px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.row>.field{flex:1 1 220px;min-width:0}
+.form-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.empty-tip{color:var(--ink-3);font-size:13px;padding:8px 0}
 
-        /* 表格 */
-        table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-        table.tbl th {
-            text-align: left; font-size: 11.5px; color: var(--ink-3); font-weight: 600;
-            letter-spacing: .05em; padding: 4px 10px 10px; border-bottom: 1px solid var(--line-2);
-        }
-        table.tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-        table.tbl tr:last-child td { border-bottom: none; }
-        table.tbl td.idx { width: 36px; color: var(--ink-3); }
-        table.tbl td.grip { width: 30px; cursor: grab; color: #c9cad0; font-size: 15px; user-select: none; text-align: center; }
-        table.tbl td.grip:hover { color: var(--ink-2); }
-        table.tbl tr.dragging { opacity: .55; }
-        table.tbl tr.drop-before td { border-top: 2px solid var(--accent); }
-        .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; }
-        .badge.on { background: #e9f8f0; color: #218838; }
-        .badge.off { background: #fdeaea; color: var(--danger); }
-        .badge.tag { background: #eef1ff; color: var(--accent); }
-        .empty-tip { text-align: center; color: var(--ink-3); font-size: 13px; padding: 28px 0; }
+/* ---------- 按钮 / 徽标 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;
+  border-radius:var(--radius-sm);border:1px solid transparent;background:var(--accent);color:var(--accent-ink);
+  font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:filter .15s,transform .1s,background .15s;
+  text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.06);text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line-2)}
+.btn.ghost:hover{background:var(--panel-2);filter:none}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.ghost.danger{background:transparent;color:var(--danger);border-color:transparent}
+.btn.ghost.danger:hover{background:var(--danger-soft)}
+.btn.vis-restore{color:var(--ok)}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;line-height:1;
+  padding:4px 8px;border-radius:99px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2)}
+.badge.on{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.badge.off{color:var(--ink-3);background:var(--panel-2);border-color:var(--line)}
+.badge.tag{color:var(--accent);background:var(--accent-soft);border-color:transparent}
 
-        /* 拖拽上传区 */
-        .dropzone {
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-            border: 1.5px dashed #d4d4d8; border-radius: var(--r-md);
-            padding: 26px 20px 20px; cursor: pointer; text-align: center;
-            background: #fafafa; transition: border-color .2s, background .2s, box-shadow .2s;
-            margin-bottom: 14px; position: relative;
-        }
-        .dropzone:hover { border-color: #b6b8c2; background: #f6f6f8; }
-        .dropzone.dragover {
-            border-color: var(--accent); background: #f0f3ff;
-            box-shadow: 0 0 0 3px rgba(59,91,255,.1);
-        }
-        .dropzone .dz-icon {
-            width: 38px; height: 38px; border-radius: 12px; margin-bottom: 6px;
-            background: #eef1ff; color: var(--accent); display: grid; place-items: center;
-        }
-        .dropzone.dragover .dz-icon { background: #dfe6ff; }
-        .dropzone .dz-main { font-size: 13.5px; font-weight: 600; color: var(--ink); }
-        .dropzone .dz-sub { font-size: 12px; color: var(--ink-3); line-height: 1.7; }
-        .dropzone input[type=file] { display: none; }
-        .dropzone .dz-filename {
-            font-size: 12px; color: var(--accent); font-weight: 500; max-width: 70%;
-            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        }
-        .dropzone.has-file { border-style: solid; border-color: #c7cdfa; background: #f6f7ff; }
+/* ---------- 表格 ---------- */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.tbl th{text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.05em;color:var(--ink-3);
+  padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover td{background:var(--panel-2)}
+.tbl .idx{width:36px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.tbl .grip{cursor:grab;color:var(--ink-3);user-select:none;font-size:15px;width:26px}
+.tbl tr.dragging{opacity:.45}
+.tbl tr.drop-before td{border-top:2px solid var(--accent)}
 
-        /* 图片网格 */
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
-        .card { position: relative; border-radius: var(--r-md); overflow: hidden; background: #f4f4f5; box-shadow: var(--shadow-sm); transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
-        .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-        .card img, .card video { width: 100%; height: 108px; object-fit: cover; display: block; background: #ececf0; }
-        .card .name { font-size: 10.5px; color: var(--ink-2); padding: 5px 8px; word-break: break-all; background: #fff; }
-        .card .ck { position: absolute; top: 7px; left: 7px; transform: scale(1.25); z-index: 2; }
-        .pager { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .pager button { padding: 6px 16px; background: #fff; color: var(--ink); border: 1px solid var(--line-2); border-radius: 9px; font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-sm); transition: background .15s; }
-        .pager button:hover { background: #f6f6f7; }
-        .pager button:disabled { color: #c3c4ca; cursor: not-allowed; background: #f7f7f8; }
-        .pager .page-info { font-size: 12.5px; color: var(--ink-2); }
+/* ---------- 上传区 / 图片网格 ---------- */
+.dropzone{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:26px 16px;margin-bottom:14px;border:1.5px dashed var(--line-2);border-radius:var(--radius);
+  background:var(--panel-2);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.dropzone:hover,.dropzone.dragover{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone.has-file{border-style:solid;border-color:var(--accent)}
+.dropzone .dz-icon{width:42px;height:42px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
+  display:grid;place-items:center;color:var(--accent)}
+.dropzone .dz-main{font-size:14px;font-weight:600}
+.dropzone .dz-sub{font-size:12px;color:var(--ink-3)}
+.dropzone .dz-filename{font-size:12.5px;color:var(--accent);font-weight:600}
+.dropzone input[type=file]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.card{position:relative;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);transition:transform .15s var(--ease),box-shadow .15s var(--ease)}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.card img,.card video{width:100%;height:116px;object-fit:cover;display:block;background:var(--panel-2)}
+.card .name{font-size:10.5px;color:var(--ink-2);padding:6px 8px;word-break:break-all;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--panel)}
+.card .ck{position:absolute;top:7px;left:7px;transform:scale(1.2);z-index:2;accent-color:var(--accent)}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.pager{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pager button{padding:6px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line-2);
+  border-radius:9px;font-size:12.5px;font-weight:600;cursor:pointer}
+.pager button:hover:not(:disabled){background:var(--panel-2)}
+.pager button:disabled{color:var(--ink-3);cursor:not-allowed;opacity:.6}
+.pager .page-info{font-size:12.5px;color:var(--ink-2)}
 
-        /* Toast / 状态提示 */
-        #toast {
-            position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(16px); z-index: 99;
-            background: #1c1c1e; color: #fff; font-size: 13px; padding: 9px 20px; border-radius: 99px;
-            box-shadow: 0 10px 30px rgba(0,0,0,.25); opacity: 0; pointer-events: none;
-            transition: all .32s var(--ease); max-width: 86vw;
-        }
-        #toast.show { opacity: 1; transform: translateX(-50%); }
-        #sortStatus { font-size: 12px; margin-left: 10px; color: var(--ink-2); font-weight: 400; }
-        #sortStatus.ok { color: #218838; }
-        #sortStatus.err { color: var(--danger); }
-
-        /* 移动端 */
-        #menuBtn {
-            display: none; position: fixed; top: 12px; left: 12px; z-index: 44;
-            width: 38px; height: 38px; border-radius: 12px; background: #fff;
-            box-shadow: var(--shadow-md); place-items: center; color: var(--ink);
-        }
-        @media (max-width: 768px) {
-            #sidebar {
-                position: fixed; top: 0; bottom: 0; left: 0; z-index: 46; margin: 10px;
-                width: min(268px, 82vw); transform: translateX(calc(-100% - 24px));
-                transition: transform .34s var(--ease); height: auto;
-            }
-            #sidebar.open { transform: none; }
-            #menuBtn { display: grid; }
-            #main { padding: 64px 14px 32px; }
-            .view { max-width: 100%; }
-        }
-    </style>
+/* ---------- Toast / 抽屉 ---------- */
+#toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,14px);z-index:99;
+  background:#232830;color:#fff;font-size:13px;padding:9px 18px;border-radius:99px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:.25s var(--ease);
+  max-width:86vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#sortStatus{font-size:12px;margin-left:10px;color:var(--ink-2);font-weight:400}
+#sortStatus.ok{color:var(--ok)}
+#sortStatus.err{color:var(--danger)}
+#menuBtn{display:none;position:fixed;top:12px;left:12px;z-index:44;width:38px;height:38px;
+  border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);
+  place-items:center;color:var(--ink);cursor:pointer}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;
+  transition:opacity .2s;z-index:29}
+body.drawer #scrim{opacity:1;pointer-events:auto}
+@media (max-width:820px){
+  #sidebar{position:fixed;left:0;top:0;bottom:0;height:100vh;transform:translateX(-102%);
+    transition:transform .22s var(--ease);box-shadow:0 0 40px rgba(0,0,0,.25)}
+  body.drawer #sidebar{transform:none}
+  #menuBtn{display:grid}
+  #main{padding:62px 16px 40px}
+  .row{flex-direction:column;gap:0}
+}
+</style>
 </head>
 <body>
 {{- if not .Authed}}
-    <div style="min-height:100vh;display:grid;place-items:center;padding:20px">
-        <div class="panel" style="width:min(360px,92vw);padding:30px 28px">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-                <span class="brand-mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg></span>
-                <b style="font-size:18px;font-weight:800;letter-spacing:-.02em">后台管理</b>
-            </div>
-            <div style="margin:-8px 0 12px;font-size:11px;letter-spacing:.08em;color:#9aa3af">
-                WU-HINS 二开特化 · <a href="https://github.com/WU-HINS/ecyAPI" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor">github</a>
-            </div>
-            <p style="font-size:12.5px;color:var(--ink-3);margin-bottom:20px">
-                {{- if .SSOOnly}}本实例已开启「仅使用 SSO」，请通过身份提供方登录
-                {{- else}}请输入密码访问页面，或使用 SSO 登录{{end}}
-            </p>
-            {{- if .LoginError}}<p style="color:var(--danger);font-size:13px;margin-bottom:14px">密码错误，请重试。</p>{{end}}
-            {{- if .SSOOnly}}
-            <a class="btn" href="/admin/sso/login" style="display:block;text-align:center;text-decoration:none">使用 SSO 登录</a>
-            {{- else}}
-            <form method="post">
-                <div class="field">
-                    <label for="login_password">密码</label>
-                    <input type="password" id="login_password" name="login_password"
-                           placeholder="请输入管理密码" autocomplete="current-password" required>
-                </div>
-                <button type="submit" class="btn" style="width:100%;margin-top:8px">登 录</button>
-            </form>
-            {{- if .SSO.Enabled}}
-            <a class="btn" href="/admin/sso/login"
-               style="display:block;text-align:center;text-decoration:none;margin-top:10px;background:#fff;color:var(--ink);border:1px solid var(--line)">使用 SSO 登录</a>
-            {{- end}}
-            {{- end}}
-        </div>
+<div class="login-wrap">
+  <div class="login-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+      <span class="brand-mark"><svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg></span>
+      <h1>后台管理</h1>
     </div>
+    <div style="font-size:11px;letter-spacing:.08em;color:var(--ink-3);margin-bottom:18px">
+      WU-HINS 二开特化 · <a href="https://github.com/WU-HINS/ecyAPI" target="_blank" rel="noopener noreferrer" style="color:inherit">github</a>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-3);margin:0 0 18px">
+      {{- if .SSOOnly}}本实例已开启「仅使用 SSO」，请通过身份提供方登录
+      {{- else}}请输入密码访问页面，或使用 SSO 登录{{end}}
+    </p>
+    {{- if .LoginError}}<p style="color:var(--danger);font-size:13px;margin:0 0 12px">密码错误，请重试。</p>{{end}}
+    {{- if .SSOOnly}}
+    <a class="btn" href="/admin/sso/login" style="display:block;text-align:center">使用 SSO 登录</a>
+    {{- else}}
+    <form method="post">
+      <div class="field">
+        <label for="login_password">密码</label>
+        <input type="password" id="login_password" name="login_password" placeholder="请输入管理密码" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn" style="width:100%;margin-top:4px">登 录</button>
+    </form>
+    {{- if .SSO.Enabled}}
+    <a class="btn ghost" href="/admin/sso/login" style="display:block;text-align:center;margin-top:10px">使用 SSO 登录</a>
+    {{- end}}
+    {{- end}}
+  </div>
+</div>
 {{- else}}
-    <button id="menuBtn" title="打开菜单">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
+<button id="menuBtn" title="打开菜单" aria-label="打开菜单">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<div id="scrim"></div>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg></span>
+      <b>ecyAPI</b><span class="badge">管理后台</span>
+    </div>
+    <div class="brand-sub">WU-HINS 二开特化</div>
 
-    <div id="app">
-        <!-- 侧边栏 -->
-        <aside id="sidebar">
-            <div class="brand">
-                <span class="brand-mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg></span>
-                <b>ecyAPI</b><span class="badge">管理后台</span>
-            </div>
-            <div style="margin:-6px 0 10px 30px;font-size:10.5px;letter-spacing:.08em;color:#9aa3af">
-                WU-HINS 二开特化
-            </div>
+    <div class="nav-label">内容管理</div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="images">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v12.3l4.2-4.2 3 3L16.5 12 19 14.5V5H5zm3.5 1A1.8 1.8 0 1 1 8.5 9.7 1.8 1.8 0 0 1 8.5 6z"/></svg>
+        图片管理
+      </button>
+      <button class="nav-item" data-view="category">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>
+        分类管理
+      </button>
+      <button class="nav-item" data-view="endpoints">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
+        栏目与排序
+      </button>
+      <button class="nav-item" data-view="gallery">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8V12zm0 4h8v1.6H8V16z"/></svg>
+        图库展示
+      </button>
+      <button class="nav-item" data-view="cache">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6zm0 3a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>
+        缓存与预热
+      </button>
+    </nav>
 
-            <div class="nav-label">内容管理</div>
-            <nav class="nav">
-                <button class="nav-item active" data-view="images">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v12.3l4.2-4.2 3 3L16.5 12 19 14.5V5H5zm3.5 1A1.8 1.8 0 1 1 8.5 9.7 1.8 1.8 0 0 1 8.5 6z"/></svg>
-                    图片管理
-                </button>
-                <button class="nav-item" data-view="category">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>
-                    分类管理
-                </button>
-                <button class="nav-item" data-view="endpoints">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
-                    栏目与排序
-                </button>
-                <button class="nav-item" data-view="gallery">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM8 12h8v1.6H8V12zm0 4h8v1.6H8V16z"/></svg>
-                    图库展示
-                </button>
-                <button class="nav-item" data-view="cache">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6zm0 3a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>
-                    缓存与预热
-                </button>
-            </nav>
+    <div class="nav-label">站点设置</div>
+    <nav class="nav">
+      <button class="nav-item" data-view="settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.5 4a7.6 7.6 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15.5 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2l.5 2.6h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/></svg>
+        站点设置
+      </button>
+      <button class="nav-item" data-view="content">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 6a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 8 9zm-1 9 4-4 3 3 4-4 3 3v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-0z"/></svg>
+        首页文案
+      </button>
+      <button class="nav-item" data-view="logs">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V3a1 1 0 0 1 1-1zm2 5h6v1.8H9V7zm0 4h6v1.8H9V11z"/></svg>
+        改动日志
+      </button>
+      <button class="nav-item" data-view="groups">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h8v6H3V5zm10 0h8v6h-8V5zM3 13h8v6H3v-6zm10 0h8v6h-8v-6z"/></svg>
+        虚拟分组
+      </button>
+      <button class="nav-item" data-view="sso">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 12c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z"/></svg>
+        登录与 SSO
+      </button>
+    </nav>
 
-            <div class="nav-label">站点设置</div>
-            <nav class="nav">
-                <button class="nav-item" data-view="settings">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.5 4a7.6 7.6 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15.5 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2l.5 2.6h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/></svg>
-                    站点设置
-                </button>
-                <button class="nav-item" data-view="content">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 6a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 8 9zm-1 9 4-4 3 3 4-4 3 3v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-0z"/></svg>
-                    首页文案
-                </button>
-                <button class="nav-item" data-view="logs">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V3a1 1 0 0 1 1-1zm2 5h6v1.8H9V7zm0 4h6v1.8H9V11z"/></svg>
-                    改动日志
-                </button>
-                <button class="nav-item" data-view="groups">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h8v6H3V5zm10 0h8v6h-8V5zM3 13h8v6H3v-6zm10 0h8v6h-8v-6z"/></svg>
-                    虚拟分组
-                </button>
-                <button class="nav-item" data-view="sso">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 12c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z"/></svg>
-                    登录与 SSO
-                </button>
-            </nav>
+    <div class="side-footer">
+      <span>管理员</span>
+      <a class="logout-btn" href="/admin?logout=1">退出登录</a>
+    </div>
+  </aside>
 
-            <div class="side-footer">
-                <span class="who">管理员</span>
-                <a class="logout-btn" href="/admin?logout=1">退出登录</a>
-            </div>
-        </aside>
-
-        <!-- 主区域 -->
-        <main id="main">
-
-            <!-- 图片管理 -->
-            <section class="view show" id="view-images">
+  <main id="main">
+<section class="view show" id="view-images">
                 <div class="page-head">
                     <h1>图片管理</h1>
                     <p>按分类上传、浏览与删除图片；支持多选批量上传与分页浏览。</p>
@@ -374,8 +327,8 @@
                 </div>
             </section>
 
-            <!-- 分类管理 -->
-            <section class="view" id="view-category">
+
+<section class="view" id="view-category">
                 <div class="page-head">
                     <h1>分类管理</h1>
                     <p>分类即本地子目录，新建分类会同步在首页开通卡片与 /分类名 随机跳转接口；用 / 分级即建多级子目录（当前上限 <b>{{.MaxDepth}}</b> 段，由 <code>ECY_MAX_DEPTH</code> 控制）。直接把图片文件夹放进 data/categories/ 也会被自动识别，<b>URL 无需建栏目即可访问</b>（目录即接口）。</p>
@@ -448,8 +401,8 @@
                 </div>
             </section>
 
-            <!-- 栏目与排序 -->
-            <section class="view" id="view-endpoints">
+
+<section class="view" id="view-endpoints">
                 <div class="page-head">
                     <h1>栏目与排序</h1>
                     <p>栏目有三种模式：<b>单端</b>（一个分类）、<b>双端</b>（PC / 移动端各绑一个分类）、<b>自动横竖</b>（只用一个分类，按设备自动取横图或竖图）。拖动 ⋮⋮ 调整首页卡片与文档页的展示顺序。</p>
@@ -526,8 +479,8 @@
                 </div>
             </section>
 
-            <!-- 图库展示 -->
-            <section class="view" id="view-gallery">
+
+<section class="view" id="view-gallery">
                 <div class="page-head">
                     <h1>图库展示</h1>
                     <p>控制各分类是否展示在 <a href="/img" target="_blank">网页图库</a>；隐藏后图库不再显示该分类，但随机接口与图片访问不受影响。</p>
@@ -556,8 +509,8 @@
                 </div>
             </section>
 
-            <!-- 缓存与预热 -->
-            <section class="view" id="view-cache">
+
+<section class="view" id="view-cache">
                 <div class="page-head">
                     <h1>缓存与预热</h1>
                     <p>图库页（HTML + 预生成 gzip）与缩略图（<code>?w=</code>）都会落盘缓存。清理后首次访问会重新生成；预热可在低峰期提前做好，避免高峰期现场渲染。</p>
@@ -613,8 +566,8 @@
                 </div>
             </section>
 
-            <!-- 站点设置 -->
-            <section class="view" id="view-settings">
+
+<section class="view" id="view-settings">
                 <div class="page-head">
                     <h1>站点设置</h1>
                     <p>保存后 JSON 接口与纯文本接口输出的图片链接将统一使用该域名。</p>
@@ -662,8 +615,8 @@
                 </div>
             </section>
 
-            <!-- 首页文案 -->
-            <section class="view" id="view-content">
+
+<section class="view" id="view-content">
                 <div class="page-head">
                     <h1>首页文案</h1>
                     <p>保存后立即生效；标语与分享语留空并保存即恢复默认文案。</p>
@@ -707,8 +660,8 @@
                 </div>
             </section>
 
-            <!-- 改动日志 -->
-            <section class="view" id="view-logs">
+
+<section class="view" id="view-logs">
                 <div class="page-head">
                     <h1>改动日志</h1>
                     <p>展示在首页的站点更新记录，新日志会插入到最顶部。</p>
@@ -756,9 +709,7 @@
             </section>
 
 
-
-            <!-- 虚拟分组 -->
-            <section class="view" id="view-groups">
+<section class="view" id="view-groups">
                 <div class="page-head">
                     <h1>虚拟分组</h1>
                     <p>把若干已存在的分类组合成一个「类似父目录」的分组，挂载在 <code>/@img/&lt;name&gt;</code>（单级，不支持嵌套）。勾选分类即可，不用手写 JSON。</p>
@@ -843,8 +794,8 @@
                 </div>
             </section>
 
-            <!-- 登录与 SSO -->
-            <section class="view" id="view-sso">
+
+<section class="view" id="view-sso">
                 <div class="page-head">
                     <h1>登录与 SSO</h1>
                     <p>支持 OAuth 2.0 与 OpenID Connect。填写发现端点后点「发现」会自动填充授权、token、JWKS、userinfo 端点；模式默认自动判定（有 id_token 走 OIDC 并校验 JWT，否则走 OAuth2 用 userinfo）。</p>
@@ -958,440 +909,397 @@
                 </div>
             </section>
 
-        </main>
-    </div>
 
-    <div id="toast"></div>
+  </main>
+</div>
 
-    <script>
-        // 分类名 / 栏目路径：规则与后端 store.IsValidSegment 保持一致——
-        // 允许中文、空格、横线、点、数字开头；禁止以 . 开头、含 / ? # % 或控制字符。
-        var reservedTop = ['pic', 'json', 'admin', 'img', 'docs', 'healthz', 'favicon.ico'];
-        function validName(v) {
-            if (!v || v.length > 256) { return false; }
-            var segs = v.split('/');
-            if (segs.length > 3) { return false; }
-            for (var i = 0; i < segs.length; i++) {
-                var s = segs[i];
-                if (!s || s.length > 128) { return false; }
-                if (s[0] === '.') { return false; }
-                if (s !== s.trim()) { return false; }
-                if (/[?#%]/.test(s)) { return false; }
-                if (/[\u0000-\u001f]/.test(s)) { return false; }
-            }
-            return true;
+<div id="toast"></div>
+<script>
+/* 分类名 / 栏目路径规则：与后端 store.IsValidSegment 保持一致 */
+var reservedTop = ['pic', 'json', 'admin', 'img', 'docs', 'healthz', 'favicon.ico', 'api', 'lib'];
+function validName(v) {
+  if (!v || v.length > 256) { return false; }
+  var segs = v.split('/');
+  if (segs.length > 3) { return false; }
+  for (var i = 0; i < segs.length; i++) {
+    var s = segs[i];
+    if (!s || s.length > 128) { return false; }
+    if (s[0] === '.') { return false; }
+    if (s !== s.trim()) { return false; }
+    if (/[?#%]/.test(s)) { return false; }
+    if (/[\u0000-\u001f]/.test(s)) { return false; }
+  }
+  return true;
+}
+function validCategoryName(v) { return validName(v) && reservedTop.indexOf(v.split('/')[0]) < 0; }
+var currentPage = 1;
+function currentCategory() { return document.getElementById('tableSelect').value; }
+function isVideo(name) { return /\.(mp4|webm)$/i.test(name); }
+
+/* ---------------- 视图切换 ---------------- */
+var cacheTimer = null;
+var VIEWS = ['images','category','endpoints','gallery','cache','settings','content','logs','groups','sso'];
+function showView(name) {
+  closeDrawer();
+  if (VIEWS.indexOf(name) < 0) { name = 'images'; }
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('show'); });
+  var target = document.getElementById('view-' + name);
+  if (target) { target.classList.add('show'); }
+  document.querySelectorAll('.nav-item[data-view]').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.view === name);
+  });
+  if (location.hash.slice(1) !== name) { history.replaceState(null, '', '#' + name); }
+  if (name === 'cache') { refreshCache(); cacheTimer = setInterval(refreshCache, 2000); }
+  else if (cacheTimer) { clearInterval(cacheTimer); cacheTimer = null; }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.nav-item[data-view]').forEach(function (b) {
+  b.addEventListener('click', function () { showView(b.dataset.view); });
+});
+window.addEventListener('hashchange', function () { showView(location.hash.slice(1)); });
+if (location.hash) { showView(location.hash.slice(1)); }
+
+/* ---------------- 抽屉 ---------------- */
+var bodyEl = document.body;
+function openDrawer() { bodyEl.classList.add('drawer'); }
+function closeDrawer() { bodyEl.classList.remove('drawer'); }
+document.getElementById('menuBtn').addEventListener('click', openDrawer);
+document.getElementById('scrim').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closeDrawer(); }
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    var v = document.querySelector('.view.show');
+    var f = v && v.querySelector('input[data-filter], input[type=search]');
+    if (f) { e.preventDefault(); f.focus(); }
+  }
+});
+
+/* ---------------- 分类搜索 ---------------- */
+function applyFilter(input) {
+  var q = input.value.trim().toLowerCase();
+  (input.dataset.filter || '').split(',').forEach(function (id) {
+    var box = document.getElementById(id.trim());
+    if (!box) return;
+    box.querySelectorAll('option').forEach(function (o) {
+      if (o.dataset.label === undefined) o.dataset.label = o.textContent;
+      o.hidden = !!q && o.dataset.label.toLowerCase().indexOf(q) === -1;
+    });
+    box.querySelectorAll('[data-filter-item]').forEach(function (el) {
+      if (el.dataset.label === undefined) el.dataset.label = el.textContent;
+      el.style.display = (!q || el.dataset.label.toLowerCase().indexOf(q) > -1) ? '' : 'none';
+    });
+  });
+}
+document.querySelectorAll('input[data-filter]').forEach(function (inp) {
+  inp.addEventListener('input', function () { applyFilter(inp); });
+});
+
+/* ---------------- Toast ---------------- */
+var toastTimer;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+}
+
+/* ---------------- 图片管理 ---------------- */
+function loadImages() { gotoPage(1); }
+function gotoPage(page) {
+  if (page < 1) page = 1;
+  var cat = currentCategory();
+  document.getElementById('deleteCategory').value = cat;
+  var grid = document.getElementById('imageGrid');
+  var pager = document.getElementById('pager');
+  grid.innerHTML = '<p class="empty-tip">加载中…</p>';
+  fetch('/admin/data?table=' + encodeURIComponent(cat) + '&page=' + page + '&_=' + Date.now())
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      grid.innerHTML = '';
+      var rows = res.items || [];
+      currentPage = res.page || 1;
+      if (rows.length === 0) {
+        grid.innerHTML = '<p class="empty-tip">该分类暂无图片</p>';
+        pager.style.display = 'none';
+        return;
+      }
+      rows.forEach(function (row) {
+        var card = document.createElement('div');
+        card.className = 'card';
+        var label = document.createElement('label');
+        var ck = document.createElement('input');
+        ck.type = 'checkbox'; ck.className = 'ck'; ck.name = 'files'; ck.value = row.ID;
+        ck.addEventListener('change', function () { card.classList.toggle('sel', ck.checked); updateSelCount(); });
+        label.appendChild(ck);
+        card.appendChild(label);
+        var media;
+        if (isVideo(row.ID)) {
+          media = document.createElement('video');
+          media.src = row.Link; media.muted = true; media.preload = 'metadata';
+        } else {
+          media = document.createElement('img');
+          media.src = row.Thumb || (row.Link + '?w=320');
+          media.loading = 'lazy'; media.alt = row.ID;
+          media.addEventListener('error', function () { media.src = row.Link; });
         }
-        function validCategoryName(v) {
-            return validName(v) && reservedTop.indexOf(v.split('/')[0]) < 0;
-        }
-        var currentPage = 1;
-        function currentCategory() { return document.getElementById('tableSelect').value; }
-        function isVideo(name) { return /\.(mp4|webm)$/i.test(name); }
+        card.appendChild(media);
+        var nm = document.createElement('div'); nm.className = 'name'; nm.textContent = row.ID; nm.title = row.ID;
+        card.appendChild(nm);
+        grid.appendChild(card);
+      });
+      var totalPages = res.total_pages || 1;
+      document.getElementById('pageInfo').textContent =
+        '第 ' + res.page + ' / ' + totalPages + ' 页（共 ' + res.total + ' 张）';
+      document.getElementById('prevPage').disabled = res.page <= 1;
+      document.getElementById('nextPage').disabled = res.page >= totalPages;
+      pager.style.display = totalPages > 1 ? 'flex' : 'none';
+      updateSelCount();
+    })
+    .catch(function () { grid.innerHTML = '<p class="empty-tip" style="color:var(--danger)">加载失败</p>'; });
+}
+function toggleAll(on) {
+  document.querySelectorAll('#imageGrid input[type=checkbox]').forEach(function (c) {
+    c.checked = on;
+    var card = c.closest('.card'); if (card) card.classList.toggle('sel', on);
+  });
+  updateSelCount();
+}
+function updateSelCount() {
+  var n = document.querySelectorAll('#imageGrid input[type=checkbox]:checked').length;
+  var el = document.getElementById('selCount');
+  if (!el) {
+    el = document.createElement('span'); el.id = 'selCount';
+    el.style.cssText = 'font-size:12.5px;color:var(--ink-3)';
+    var actions = document.querySelector('#deleteForm .form-actions');
+    if (actions) actions.appendChild(el);
+  }
+  el.textContent = n ? ('已选 ' + n + ' 张') : '';
+}
 
-        /* 侧边栏视图切换 + 移动端抽屉 */
-        function showView(name) {
-            closeDrawer();
-            document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('show'); });
-            var target = document.getElementById('view-' + name);
-            if (target) target.classList.add('show');
-            document.querySelectorAll('.nav-item[data-view]').forEach(function (b) {
-                b.classList.toggle('active', b.dataset.view === name);
-            });
-            if (name === 'cache') { refreshCache(); cacheTimer = setInterval(refreshCache, 2000); }
-            else if (cacheTimer) { clearInterval(cacheTimer); cacheTimer = null; }
-        }
+function checkTableName() {
+  var tableName = document.getElementById('new_table_name').value.trim();
+  if (!validCategoryName(tableName)) {
+    alert('分类名不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字（如 2024-01、pixiv.1、中文目录）\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制，默认 3 段）\n4. 首段不能是 pic/json/admin/img/docs/healthz/favicon.ico');
+    return false;
+  }
+  return confirm('确认创建分类：' + tableName + ' 吗？');
+}
+function checkDeleteCategory() {
+  var select = document.getElementById('del_cat_select');
+  var confirmBox = document.getElementById('del_cat_confirm');
+  if (!select.value) { alert('请选择要删除的分类！'); return false; }
+  if (!confirmBox.checked) { alert('请先勾选确认复选框！'); return false; }
+  return confirm('确认删除分类「' + select.value + '」吗？\n该分类下的全部图片将被永久删除，不可恢复！');
+}
+function toggleAutoBinding() {
+  var off = document.getElementById('binding_auto_off').checked;
+  var mobile = document.getElementById('binding_mobile');
+  var hint = document.getElementById('autoDeskHint');
+  if (mobile) { mobile.disabled = !off; }
+  if (hint) { hint.style.display = off ? 'none' : 'inline'; }
+}
+document.addEventListener('DOMContentLoaded', toggleAutoBinding);
+function checkBinding() {
+  var path = document.getElementById('binding_path').value.trim();
+  if (!validName(path)) {
+    alert('栏目路径不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制）');
+    return false;
+  }
+  return confirm('确认创建栏目 /' + path + ' 吗？');
+}
+function checkLog() {
+  var text = document.getElementById('log_text').value.trim();
+  if (!text) { alert('日志内容不能为空！'); return false; }
+  if (text.length > 500) { alert('日志内容过长（最多 500 字）！'); return false; }
+  return true;
+}
 
-        /* 分类搜索：input[data-filter="a,b"] 过滤 #a、#b 里的 option 与 [data-filter-item] */
-        function applyFilter(input) {
-            var q = input.value.trim().toLowerCase();
-            (input.dataset.filter || '').split(',').forEach(function (id) {
-                var box = document.getElementById(id.trim());
-                if (!box) return;
-                box.querySelectorAll('option').forEach(function (o) {
-                    if (o.dataset.label === undefined) o.dataset.label = o.textContent;
-                    o.hidden = !!q && o.dataset.label.toLowerCase().indexOf(q) === -1;
-                });
-                box.querySelectorAll('[data-filter-item]').forEach(function (el) {
-                    if (el.dataset.label === undefined) el.dataset.label = el.textContent;
-                    el.style.display = (!q || el.dataset.label.toLowerCase().indexOf(q) > -1) ? '' : 'none';
-                });
-            });
-        }
-        document.querySelectorAll('input[data-filter]').forEach(function (inp) {
-            inp.addEventListener('input', function () { applyFilter(inp); });
-        });
+/* ---------------- 栏目拖拽排序 ---------------- */
+(function () {
+  var body = document.getElementById('epsBody');
+  if (!body) return;
+  var status = document.getElementById('sortStatus');
+  var dragging = null;
+  function refreshIndex() {
+    body.querySelectorAll('tr').forEach(function (tr, i) { var cell = tr.querySelector('.idx'); if (cell) cell.textContent = i; });
+  }
+  function clearMarks() { body.querySelectorAll('tr').forEach(function (tr) { tr.classList.remove('drop-before'); }); }
+  function saveOrder() {
+    var order = [];
+    body.querySelectorAll('tr').forEach(function (tr) { order.push(tr.dataset.path); });
+    var params = new URLSearchParams();
+    order.forEach(function (p) { params.append('order', p); });
+    status.textContent = '保存中…'; status.className = '';
+    fetch('/admin/endpoints/reorder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString()
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res.ok) { status.textContent = '✓ 顺序已保存'; status.className = 'ok'; }
+      else { status.textContent = '✗ ' + (res.msg || '保存失败'); status.className = 'err'; }
+    }).catch(function () { status.textContent = '✗ 网络错误，保存失败'; status.className = 'err'; });
+  }
+  body.querySelectorAll('tr').forEach(function (tr) {
+    tr.addEventListener('dragstart', function (e) {
+      dragging = tr; tr.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', tr.dataset.path);
+    });
+    tr.addEventListener('dragend', function () {
+      tr.classList.remove('dragging'); clearMarks(); refreshIndex(); saveOrder(); dragging = null;
+    });
+    tr.addEventListener('dragover', function (e) {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      if (!dragging || tr === dragging) return;
+      clearMarks();
+      var rect = tr.getBoundingClientRect();
+      var before = (e.clientY - rect.top) < rect.height / 2;
+      tr.classList.add('drop-before');
+      body.insertBefore(dragging, before ? tr : tr.nextSibling);
+    });
+    tr.addEventListener('drop', function (e) { e.preventDefault(); });
+  });
+})();
 
-        /* 登录与 SSO：复制回调地址 */
-        function copySSOCallback() {
-            var el = document.getElementById('sso_callback');
-            if (!el) { return; }
-            el.select();
-            el.setSelectionRange(0, 99999);
-            var done = function () {
-                var btn = event && event.target;
-                if (btn) { var old = btn.textContent; btn.textContent = '已复制'; setTimeout(function () { btn.textContent = old; }, 1200); }
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(el.value).then(done).catch(function () { document.execCommand('copy'); done(); });
-            } else {
-                document.execCommand('copy');
-                done();
-            }
-        }
+/* ---------------- 上传 ---------------- */
+var UPLOAD_BATCH = 30;
+function setUploadStatus(text) { document.getElementById('uploadStatus').textContent = text; }
+function uploadFiles() {
+  var input = document.getElementById('files');
+  var btn = document.getElementById('uploadBtn');
+  if (!input.files.length) { alert('请先选择要上传的图片'); return; }
+  var cat = currentCategory();
+  if (!cat) { alert('请先选择分类'); return; }
+  var files = Array.prototype.slice.call(input.files);
+  var batches = [];
+  for (var i = 0; i < files.length; i += UPLOAD_BATCH) { batches.push(files.slice(i, i + UPLOAD_BATCH)); }
+  btn.disabled = true;
+  var done = 0, failed = 0;
+  setUploadStatus('上传中 0/' + files.length + '…');
+  function next(idx) {
+    if (idx >= batches.length) {
+      input.value = ''; btn.disabled = false;
+      setUploadStatus('上传完成：成功 ' + done + ' 张' + (failed ? '，失败 ' + failed + ' 张' : ''));
+      if (done) { toast('已上传 ' + done + ' 张'); loadImages(); }
+      return;
+    }
+    var fd = new FormData();
+    fd.append('category', cat);
+    batches[idx].forEach(function (f) { fd.append('files', f); });
+    fetch('/admin/upload', { method: 'POST', body: fd })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+      .then(function (res) {
+        var m = res.t.match(/成功上传 (\d+) \/ (\d+) 张/);
+        if (res.ok && m) {
+          done += parseInt(m[1], 10);
+          failed += parseInt(m[2], 10) - parseInt(m[1], 10);
+        } else { failed += batches[idx].length; }
+        setUploadStatus('上传中 ' + (done + failed) + '/' + files.length + '…');
+        next(idx + 1);
+      })
+      .catch(function () { failed += batches[idx].length; next(idx + 1); });
+  }
+  next(0);
+}
+(function () {
+  var dz = document.getElementById('dropzone');
+  var input = document.getElementById('files');
+  var nameEl = document.getElementById('dzFilename');
+  if (!dz) return;
+  dz.addEventListener('click', function (e) { if (e.target.closest('#uploadBtn')) return; input.click(); });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dz.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dz.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dz.classList.remove('dragover'); });
+  });
+  dz.addEventListener('drop', function (e) {
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    input.files = files; showSelectedFiles();
+  });
+  input.addEventListener('change', showSelectedFiles);
+  function showSelectedFiles() {
+    var n = input.files.length;
+    if (!n) { nameEl.textContent = ''; dz.classList.remove('has-file'); return; }
+    dz.classList.add('has-file');
+    nameEl.textContent = n === 1 ? '已选 1 个文件：' + input.files[0].name : '已选 ' + n + ' 个文件';
+  }
+  ['dragover', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+})();
 
-        /* 登录与 SSO：发现端点自动填充 */
-        function ssoDiscover() {
-            var u = document.getElementById('sso_discovery').value.trim();
-            var msg = document.getElementById('ssoDiscoverMsg');
-            if (!u) { msg.textContent = '请填写发现端点或 issuer'; return; }
-            msg.textContent = '正在拉取发现文档…';
-            fetch('/admin/sso/discover', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'discovery=' + encodeURIComponent(u)
-            }).then(function (r) { return r.json(); }).then(function (d) {
-                if (!d.ok) { msg.textContent = '失败：' + d.error; return; }
-                document.getElementById('sso_issuer').value = d.issuer || '';
-                document.getElementById('sso_auth').value = d.authorization_endpoint || '';
-                document.getElementById('sso_token').value = d.token_endpoint || '';
-                document.getElementById('sso_jwks').value = d.jwks_uri || '';
-                document.getElementById('sso_userinfo').value = d.userinfo_endpoint || '';
-                if (!document.getElementById('sso_scopes').value && d.scopes) {
-                    document.getElementById('sso_scopes').value = d.scopes;
-                }
-                var extra = [];
-                if (d.algs && d.algs.length) { extra.push('签名算法 ' + d.algs.join('/')); }
-                if (d.auth_methods && d.auth_methods.length) { extra.push('认证方式 ' + d.auth_methods.join('/')); }
-                msg.textContent = '已自动填充，判定为 ' + (d.mode === 'oidc' ? 'OIDC' : 'OAuth2')
-                    + (extra.length ? '（' + extra.join('，') + '）' : '');
-            }).catch(function () { msg.textContent = '请求失败'; });
-        }
+/* ---------------- 缓存与预热 ---------------- */
+function fmtBytes(n) {
+  if (n >= 1048576) { return (n / 1048576).toFixed(1) + ' MB'; }
+  if (n >= 1024) { return (n / 1024).toFixed(1) + ' KB'; }
+  return (n || 0) + ' B';
+}
+function refreshCache() {
+  fetch('/admin/cache/status')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var c = d.cache || {}, p = d.prewarm || {};
+      var g = document.getElementById('cacheGallery'), t = document.getElementById('cacheThumb'), st = document.getElementById('cacheState');
+      if (!g) return;
+      g.textContent = (c.GalleryFiles || 0) + ' 个文件 / ' + fmtBytes(c.GalleryBytes || 0);
+      t.textContent = (c.ThumbFiles || 0) + ' 个文件 / ' + fmtBytes(c.ThumbBytes || 0);
+      st.textContent = p.Running ? '（预热进行中）' : '（实时）';
+      var box = document.getElementById('prewarmBox');
+      var bar = document.getElementById('prewarmBar');
+      var txt = document.getElementById('prewarmText');
+      if (p.Running) {
+        box.style.display = 'block';
+        var pct = p.Total ? Math.round(p.Done * 100 / p.Total) : 0;
+        bar.style.width = pct + '%';
+        txt.textContent = '预热中：' + p.Done + '/' + p.Total + ' 个分类' + (p.Current ? '（当前 ' + p.Current + '）' : '') + '，失败 ' + (p.Errors || 0) + ' 项';
+      } else {
+        box.style.display = 'none';
+        if (p.Message) { st.textContent = '（' + p.Message + '）'; }
+      }
+    })
+    .catch(function () {});
+}
 
-        /* 缓存与预热 */
-        var cacheTimer = null;
-        function fmtBytes(n) {
-            if (n >= 1048576) { return (n / 1048576).toFixed(1) + ' MB'; }
-            if (n >= 1024) { return (n / 1024).toFixed(1) + ' KB'; }
-            return (n || 0) + ' B';
-        }
-        function refreshCache() {
-            fetch('/admin/cache/status')
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    var c = d.cache || {}, p = d.prewarm || {};
-                    document.getElementById('cacheGallery').textContent =
-                        (c.GalleryFiles || 0) + ' 个文件 / ' + fmtBytes(c.GalleryBytes || 0);
-                    document.getElementById('cacheThumb').textContent =
-                        (c.ThumbFiles || 0) + ' 个文件 / ' + fmtBytes(c.ThumbBytes || 0);
-                    document.getElementById('cacheState').textContent =
-                        p.Running ? '（预热进行中）' : '（实时）';
-                    var box = document.getElementById('prewarmBox');
-                    var bar = document.getElementById('prewarmBar');
-                    var txt = document.getElementById('prewarmText');
-                    if (p.Running) {
-                        box.style.display = 'block';
-                        var pct = p.Total ? Math.round(p.Done * 100 / p.Total) : 0;
-                        bar.style.width = pct + '%';
-                        txt.textContent = '预热中：' + p.Done + '/' + p.Total + ' 个分类'
-                            + (p.Current ? '（当前 ' + p.Current + '）' : '')
-                            + '，失败 ' + (p.Errors || 0) + ' 项';
-                    } else {
-                        box.style.display = 'none';
-                        if (p.Message) { document.getElementById('cacheState').textContent = '（' + p.Message + '）'; }
-                    }
-                })
-                .catch(function () {});
-        }
-        document.querySelectorAll('.nav-item[data-view]').forEach(function (b) {
-            b.addEventListener('click', function () { showView(b.dataset.view); });
-        });
-        // 支持 /admin#settings 直接定位到某个视图（表单提交后跳回用）
-        if (location.hash) { showView(location.hash.slice(1)); }
-        var sidebarEl = document.getElementById('sidebar');
-        function openDrawer() { sidebarEl.classList.add('open'); }
-        function closeDrawer() { sidebarEl.classList.remove('open'); }
-        document.getElementById('menuBtn').addEventListener('click', openDrawer);
-        document.addEventListener('click', function (e) {
-            if (!sidebarEl.contains(e.target) && !document.getElementById('menuBtn').contains(e.target)) closeDrawer();
-        });
+/* ---------------- 登录与 SSO ---------------- */
+function copySSOCallback() {
+  var el = document.getElementById('sso_callback');
+  if (!el) { return; }
+  el.select(); el.setSelectionRange(0, 99999);
+  var done = function () { toast('已复制回调地址'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(el.value).then(done).catch(function () { document.execCommand('copy'); done(); });
+  } else { document.execCommand('copy'); done(); }
+}
+function ssoDiscover() {
+  var u = document.getElementById('sso_discovery').value.trim();
+  var msg = document.getElementById('ssoDiscoverMsg');
+  if (!u) { msg.textContent = '请填写发现端点或 issuer'; return; }
+  msg.textContent = '正在拉取发现文档…';
+  fetch('/admin/sso/discover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'discovery=' + encodeURIComponent(u)
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) { msg.textContent = '失败：' + d.error; return; }
+    document.getElementById('sso_issuer').value = d.issuer || '';
+    document.getElementById('sso_auth').value = d.authorization_endpoint || '';
+    document.getElementById('sso_token').value = d.token_endpoint || '';
+    document.getElementById('sso_jwks').value = d.jwks_uri || '';
+    document.getElementById('sso_userinfo').value = d.userinfo_endpoint || '';
+    if (!document.getElementById('sso_scopes').value && d.scopes) { document.getElementById('sso_scopes').value = d.scopes; }
+    var extra = [];
+    if (d.algs && d.algs.length) { extra.push('签名算法 ' + d.algs.join('/')); }
+    if (d.auth_methods && d.auth_methods.length) { extra.push('认证方式 ' + d.auth_methods.join('/')); }
+    msg.textContent = '已自动填充，判定为 ' + (d.mode === 'oidc' ? 'OIDC' : 'OAuth2') + (extra.length ? '（' + extra.join('，') + '）' : '');
+  }).catch(function () { msg.textContent = '请求失败'; });
+}
 
-        /* Toast 轻提示 */
-        var toastTimer;
-        function toast(msg) {
-            var t = document.getElementById('toast');
-            t.textContent = msg; t.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
-        }
-
-        function loadImages() { gotoPage(1); }
-
-        function gotoPage(page) {
-            if (page < 1) page = 1;
-            var cat = currentCategory();
-            document.getElementById('deleteCategory').value = cat;
-            var grid = document.getElementById('imageGrid');
-            var pager = document.getElementById('pager');
-            grid.innerHTML = '<p class="empty-tip">加载中…</p>';
-            fetch('/admin/data?table=' + encodeURIComponent(cat) + '&page=' + page)
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                    grid.innerHTML = '';
-                    var rows = res.items || [];
-                    currentPage = res.page || 1;
-                    if (rows.length === 0) {
-                        grid.innerHTML = '<p class="empty-tip">该分类暂无图片</p>';
-                        pager.style.display = 'none';
-                        return;
-                    }
-                    rows.forEach(function (row) {
-                        var card = document.createElement('div');
-                        card.className = 'card';
-                        var media = isVideo(row.ID)
-                            ? '<video src="' + row.Link + '" muted preload="metadata"></video>'
-                            : '<img src="' + row.Link + '" loading="lazy" alt="' + row.ID + '">';
-                        card.innerHTML = '<label><input type="checkbox" class="ck" name="files" value="' + row.ID + '"></label>'
-                            + media + '<div class="name">' + row.ID + '</div>';
-                        grid.appendChild(card);
-                    });
-                    var totalPages = res.total_pages || 1;
-                    document.getElementById('pageInfo').textContent =
-                        '第 ' + res.page + ' / ' + totalPages + ' 页（共 ' + res.total + ' 张）';
-                    document.getElementById('prevPage').disabled = res.page <= 1;
-                    document.getElementById('nextPage').disabled = res.page >= totalPages;
-                    pager.style.display = totalPages > 1 ? 'flex' : 'none';
-                })
-                .catch(function () { grid.innerHTML = '<p class="empty-tip" style="color:var(--danger)">加载失败</p>'; });
-        }
-
-        function toggleAll(on) {
-            document.querySelectorAll('#imageGrid input[type=checkbox]').forEach(function (c) { c.checked = on; });
-        }
-
-        function checkTableName() {
-            var tableName = document.getElementById('new_table_name').value.trim();
-            if (!validCategoryName(tableName)) {
-                alert('分类名不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字（如 2024-01、pixiv.1、中文目录）\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制，默认 3 段）\n4. 首段不能是 pic/json/admin/img/docs/healthz/favicon.ico');
-                return false;
-            }
-            return confirm('确认创建分类：' + tableName + ' 吗？');
-        }
-
-        function checkDeleteCategory() {
-            var select = document.getElementById('del_cat_select');
-            var confirmBox = document.getElementById('del_cat_confirm');
-            if (!select.value) {
-                alert('请选择要删除的分类！');
-                return false;
-            }
-            if (!confirmBox.checked) {
-                alert('请先勾选确认复选框！');
-                return false;
-            }
-            return confirm('确认删除分类「' + select.value + '」吗？\n该分类下的全部图片将被永久删除，不可恢复！');
-        }
-
-        // 默认自动横竖（单分类）；勾选「关闭自动」后才启用移动端分类下拉。
-        function toggleAutoBinding() {
-            var off = document.getElementById('binding_auto_off').checked;
-            var mobile = document.getElementById('binding_mobile');
-            var hint = document.getElementById('autoDeskHint');
-            if (mobile) { mobile.disabled = !off; }
-            if (hint) { hint.style.display = off ? 'none' : 'inline'; }
-        }
-        document.addEventListener('DOMContentLoaded', toggleAutoBinding);
-
-        function checkBinding() {
-            var path = document.getElementById('binding_path').value.trim();
-            if (!validName(path)) {
-                alert('栏目路径不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制）');
-                return false;
-            }
-            return confirm('确认创建栏目 /' + path + ' 吗？');
-        }
-
-        function checkLog() {
-            var text = document.getElementById('log_text').value.trim();
-            if (!text) {
-                alert('日志内容不能为空！');
-                return false;
-            }
-            if (text.length > 500) {
-                alert('日志内容过长（最多 500 字）！');
-                return false;
-            }
-            return true;
-        }
-
-        // 栏目拖拽排序：拖动行实时换位，松开后一次性提交完整顺序。
-        (function () {
-            var body = document.getElementById('epsBody');
-            if (!body) return;
-            var status = document.getElementById('sortStatus');
-            var dragging = null;
-
-            function refreshIndex() {
-                body.querySelectorAll('tr').forEach(function (tr, i) {
-                    var cell = tr.querySelector('.idx');
-                    if (cell) cell.textContent = i;
-                });
-            }
-            function clearMarks() {
-                body.querySelectorAll('tr').forEach(function (tr) { tr.classList.remove('drop-before'); });
-            }
-            function saveOrder() {
-                var order = [];
-                body.querySelectorAll('tr').forEach(function (tr) { order.push(tr.dataset.path); });
-                var params = new URLSearchParams();
-                order.forEach(function (p) { params.append('order', p); });
-                status.textContent = '保存中…';
-                status.className = '';
-                fetch('/admin/endpoints/reorder', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: params.toString()
-                }).then(function (r) { return r.json(); }).then(function (res) {
-                    if (res.ok) {
-                        status.textContent = '✓ 顺序已保存';
-                        status.className = 'ok';
-                    } else {
-                        status.textContent = '✗ ' + (res.msg || '保存失败');
-                        status.className = 'err';
-                    }
-                }).catch(function () {
-                    status.textContent = '✗ 网络错误，保存失败';
-                    status.className = 'err';
-                });
-            }
-
-            body.querySelectorAll('tr').forEach(function (tr) {
-                tr.addEventListener('dragstart', function (e) {
-                    dragging = tr;
-                    tr.classList.add('dragging');
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', tr.dataset.path);
-                });
-                tr.addEventListener('dragend', function () {
-                    tr.classList.remove('dragging');
-                    clearMarks();
-                    refreshIndex();
-                    saveOrder();
-                    dragging = null;
-                });
-                tr.addEventListener('dragover', function (e) {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                    if (!dragging || tr === dragging) return;
-                    clearMarks();
-                    var rect = tr.getBoundingClientRect();
-                    var before = (e.clientY - rect.top) < rect.height / 2;
-                    tr.classList.add('drop-before');
-                    body.insertBefore(dragging, before ? tr : tr.nextSibling);
-                });
-                tr.addEventListener('drop', function (e) { e.preventDefault(); });
-            });
-        })();
-
-
-        // 分批上传：单请求体积过大会被服务端 ReadTimeout 掐断（ERR_HTTP2_PROTOCOL_ERROR），
-        // 按每批 30 张切片提交，单批传输时间可控且可显示进度。
-        var UPLOAD_BATCH = 30;
-        function setUploadStatus(text) {
-            document.getElementById('uploadStatus').textContent = text;
-        }
-        function uploadFiles() {
-            var input = document.getElementById('files');
-            var btn = document.getElementById('uploadBtn');
-            if (!input.files.length) { alert('请先选择要上传的图片'); return; }
-            var cat = currentCategory();
-            if (!cat) { alert('请先选择分类'); return; }
-            var files = Array.prototype.slice.call(input.files);
-            var batches = [];
-            for (var i = 0; i < files.length; i += UPLOAD_BATCH) {
-                batches.push(files.slice(i, i + UPLOAD_BATCH));
-            }
-            btn.disabled = true;
-            var done = 0, failed = 0;
-            setUploadStatus('上传中 0/' + files.length + '…');
-
-            function next(idx) {
-                if (idx >= batches.length) {
-                    input.value = '';
-                    btn.disabled = false;
-                    setUploadStatus('上传完成：成功 ' + done + ' 张' + (failed ? '，失败 ' + failed + ' 张' : ''));
-                    if (done) loadImages();
-                    return;
-                }
-                var fd = new FormData();
-                fd.append('category', cat);
-                batches[idx].forEach(function (f) { fd.append('files', f); });
-                fetch('/admin/upload', { method: 'POST', body: fd })
-                    .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
-                    .then(function (res) {
-                        var m = res.t.match(/成功上传 (\d+) \/ (\d+) 张/);
-                        if (res.ok && m) {
-                            done += parseInt(m[1], 10);
-                            failed += parseInt(m[2], 10) - parseInt(m[1], 10);
-                        } else {
-                            failed += batches[idx].length;
-                        }
-                        setUploadStatus('上传中 ' + (done + failed) + '/' + files.length + '…');
-                        next(idx + 1);
-                    })
-                    .catch(function () {
-                        failed += batches[idx].length;
-                        setUploadStatus('上传中 ' + (done + failed) + '/' + files.length + '…');
-                        next(idx + 1);
-                    });
-            }
-            next(0);
-        }
-
-        /* 拖拽上传区：点击选择 / 拖入文件 / 高亮反馈 */
-        (function () {
-            var dz = document.getElementById('dropzone');
-            var input = document.getElementById('files');
-            var nameEl = document.getElementById('dzFilename');
-            if (!dz) return;
-            dz.addEventListener('click', function (e) {
-                if (e.target.closest('#uploadBtn')) return;
-                input.click();
-            });
-            ['dragenter', 'dragover'].forEach(function (ev) {
-                dz.addEventListener(ev, function (e) {
-                    e.preventDefault(); e.stopPropagation();
-                    dz.classList.add('dragover');
-                });
-            });
-            ['dragleave', 'drop'].forEach(function (ev) {
-                dz.addEventListener(ev, function (e) {
-                    e.preventDefault(); e.stopPropagation();
-                    dz.classList.remove('dragover');
-                });
-            });
-            dz.addEventListener('drop', function (e) {
-                var files = e.dataTransfer && e.dataTransfer.files;
-                if (!files || !files.length) return;
-                input.files = files;
-                showSelectedFiles();
-            });
-            input.addEventListener('change', showSelectedFiles);
-            function showSelectedFiles() {
-                var n = input.files.length;
-                if (!n) { nameEl.textContent = ''; dz.classList.remove('has-file'); return; }
-                dz.classList.add('has-file');
-                nameEl.textContent = n === 1 ? '已选 1 个文件：' + input.files[0].name : '已选 ' + n + ' 个文件';
-            }
-            /* 防止误拖到页面其它位置触发浏览器直接打开文件 */
-            ['dragover', 'drop'].forEach(function (ev) {
-                document.addEventListener(ev, function (e) { e.preventDefault(); });
-            });
-        })();
-
-        document.addEventListener('DOMContentLoaded', function () {
-            if (document.getElementById('tableSelect').value) loadImages();
-        });
-    </script>
+/* ---------------- 启动 ---------------- */
+document.addEventListener('DOMContentLoaded', function () {
+  var sel = document.getElementById('tableSelect');
+  if (sel && sel.value) loadImages();
+});
+</script>
 {{- end}}
 </body>
 </html>

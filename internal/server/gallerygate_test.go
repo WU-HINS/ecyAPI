@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,30 +53,56 @@ func newGalleryServer(t *testing.T, n int, mutate func(*config.Config)) *Server 
 }
 
 // TestGalleryShowsAllByDefault 默认展示全部（不抽样）。
+func apiImagesTotal(t *testing.T, s *Server, query string) int {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/images?"+query, nil))
+	var resp apiImagesResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("api/images json: %v (%s)", err, rec.Body.String())
+	}
+	return resp.Total
+}
+
+// TestGalleryShowsAllByDefault 默认展示全部：壳不内嵌图片，分页可遍历全部图片。
 func TestGalleryShowsAllByDefault(t *testing.T) {
 	s := newGalleryServer(t, 240, nil)
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/img", nil))
 	body := rec.Body.String()
-	if n := strings.Count(body, "class=\"image-card\""); n != 240 {
-		t.Fatalf("默认应展示全部 240 张，实际 %d", n)
+	if strings.Contains(body, "class=\"image-card\"") {
+		t.Fatalf("图库壳不应内嵌图片卡片")
 	}
-	if strings.Contains(body, "随机展示") {
-		t.Fatalf("默认不应出现抽样提示")
+	if !strings.Contains(body, "共 240 张") {
+		t.Fatalf("应在壳里给出总数: %s", body)
+	}
+	if got := apiImagesTotal(t, s, "category=big&page=1&size=60"); got != 240 {
+		t.Fatalf("分页接口总数 %d，期望 240", got)
+	}
+	total := 0
+	for page := 1; page <= 4; page++ {
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/images?category=big&page="+strconv.Itoa(page)+"&size=60", nil))
+		var resp apiImagesResp
+		json.Unmarshal(rec.Body.Bytes(), &resp)
+		total += len(resp.Items)
+	}
+	if total != 240 {
+		t.Fatalf("分页合计 %d，期望 240", total)
 	}
 }
 
-// TestGallerySamplingWhenCapped 显式设置上限时才抽样（兜底）。
+// TestGallerySamplingWhenCapped 旧的抽样上限不再影响分页接口（总数始终为真实值）。
 func TestGallerySamplingWhenCapped(t *testing.T) {
 	s := newGalleryServer(t, 240, func(c *config.Config) { c.GalleryMax = 50 })
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/img", nil))
 	body := rec.Body.String()
-	if n := strings.Count(body, "class=\"image-card\""); n != 50 {
-		t.Fatalf("上限 50 时应展示 50 张，实际 %d", n)
-	}
 	if !strings.Contains(body, "共 240 张") {
-		t.Fatalf("应提示总数")
+		t.Fatalf("应给出真实总数")
+	}
+	if got := apiImagesTotal(t, s, "category=big&page=1&size=50"); got != 240 {
+		t.Fatalf("分页接口总数 %d，期望 240（不受 GalleryMax 影响）", got)
 	}
 }
 
