@@ -153,6 +153,31 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .pager button:disabled{color:var(--ink-3);cursor:not-allowed;opacity:.6}
 .pager .page-info{font-size:12.5px;color:var(--ink-2)}
 
+/* ---------- 模态确认 / 大图预览 ---------- */
+dialog.modal{border:none;padding:0;background:transparent;color:var(--ink);max-width:min(420px,92vw)}
+dialog.modal::backdrop{background:rgba(15,18,22,.45);backdrop-filter:blur(2px)}
+.modal-body{background:var(--panel);border-radius:16px;padding:20px 22px 16px;border:1px solid var(--line);
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.45)}
+.modal-body h4{margin:0 0 6px;font-size:15.5px;font-weight:650}
+.modal-body p{margin:0 0 16px;color:var(--ink-2);font-size:13.5px;line-height:1.7;word-break:break-word}
+.modal-body.danger h4{color:var(--danger)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+#modalOk.danger{background:var(--danger)}
+.img-preview{position:fixed;inset:0;background:rgba(10,12,15,.92);display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;z-index:120;cursor:zoom-out;padding:24px}
+.img-preview.show{display:flex}
+.img-preview img{max-width:92vw;max-height:84vh;border-radius:8px;box-shadow:0 24px 60px -20px rgba(0,0,0,.9);object-fit:contain}
+.img-preview .ip-name{color:#cfd5dc;font-size:12.5px;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .acts{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.card:hover .acts{opacity:1}
+.card .acts button{width:24px;height:24px;border-radius:7px;background:rgba(0,0,0,.55);color:#fff;
+  display:grid;place-items:center;font-size:12px;border:none;cursor:pointer;line-height:1}
+.card .acts button:hover{background:var(--accent)}
+.card .acts button.del:hover{background:var(--danger)}
+.card img{cursor:zoom-in}
+#toast.err{background:var(--danger)}
+#toast.ok{background:#1f6f4a}
+
 /* ---------- Toast / 抽屉 ---------- */
 #toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,14px);z-index:99;
   background:#232830;color:#fff;font-size:13px;padding:9px 18px;border-radius:99px;
@@ -309,13 +334,12 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                         <button type="button" class="btn" id="uploadBtn" style="margin-top:10px" onclick="uploadFiles(event)">上传所选文件</button>
                     </div>
 
-                    <form id="deleteForm" action="/admin/delete" method="post">
+                    <form id="deleteForm" action="/admin/delete" method="post" data-async data-done="images" data-validate="checkDeleteImages" data-confirm="确认删除选中的图片吗？此操作不可恢复。" data-danger="1">
                         <input type="hidden" name="category" id="deleteCategory">
                         <div class="form-actions" style="margin:6px 0 14px">
                             <button type="button" class="btn ghost" onclick="toggleAll(true)">全选</button>
                             <button type="button" class="btn ghost" onclick="toggleAll(false)">取消全选</button>
-                            <button type="submit" class="btn danger"
-                                    onclick="return confirm('确认删除选中的图片吗？此操作不可恢复。')">删除选中</button>
+                            <button type="submit" class="btn danger">删除选中</button>
                         </div>
                         <div class="grid" id="imageGrid"></div>
                         <div class="pager" id="pager" style="margin-top:16px;display:none">
@@ -344,7 +368,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                 {{- end}}
                 <div class="panel">
                     <h3>创建新分类</h3>
-                    <form action="/admin/create" method="post" onsubmit="return checkTableName()">
+                    <form action="/admin/create" method="post" data-async data-validate="checkTableName" data-confirm="确认创建该分类吗？" data-done="reload">
                         <div class="field">
                             <label for="new_table_name">分类名</label>
                             <input type="text" id="new_table_name" name="new_table_name"
@@ -378,7 +402,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 
                 <div class="panel">
                     <h3>删除分类</h3>
-                    <form action="/admin/category/delete" method="post" onsubmit="return checkDeleteCategory()">
+                    <form action="/admin/category/delete" method="post" data-async data-validate="checkDeleteCategory" data-confirm="该分类下的全部图片将被永久删除，且不可恢复，确认继续？" data-danger="1" data-done="reload">
                         <div class="field" style="max-width:360px">
                             <label for="del_cat_select">选择要删除的分类</label>
                             <input type="text" data-filter="del_cat_select" placeholder="搜索分类…"
@@ -409,7 +433,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                 </div>
                 <div class="panel">
                     <h3>新增自适应栏目</h3>
-                    <form action="/admin/binding" method="post" onsubmit="return checkBinding()">
+                    <form action="/admin/binding" method="post" data-async data-validate="checkBinding" data-confirm="确认创建该栏目吗？" data-done="reload">
                         <div class="field" style="margin-bottom:12px">
                             <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;line-height:1.7">
                                 <input type="checkbox" id="binding_auto_off" name="binding_auto" value="0"
@@ -495,7 +519,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                                 <td>{{.Count}}</td>
                                 <td>{{if .Hide}}<span class="badge off">已隐藏</span>{{else}}<span class="badge on">展示中</span>{{end}}</td>
                                 <td style="text-align:right">
-                                    <form action="/admin/gallery/visibility" method="post">
+                                    <form action="/admin/gallery/visibility" method="post" data-async data-done="visible"{{if .Hide}} data-hidden="1"{{end}}>
                                         <input type="hidden" name="category" value="{{.Name}}">
                                         <button type="submit" class="btn ghost{{if .Hide}} vis-restore{{end}}">
                                             {{if .Hide}}恢复展示{{else}}从图库隐藏{{end}}
@@ -525,15 +549,14 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                             <tr><td>缩略图缓存</td><td id="cacheThumb">读取中…</td></tr>
                         </tbody>
                     </table>
-                    <form action="/admin/cache/clear" method="post" style="margin-top:14px"
-                          onsubmit="return confirm('确认清理全部缓存？清理后首次访问会重新生成（大分类约 1~3 秒）。')">
+                    <form action="/admin/cache/clear" method="post" style="margin-top:14px" data-async data-done="cache" data-confirm="确认清理全部缓存？清理后首次访问会重新生成（大分类约 1~3 秒）。" data-danger="1">
                         <button type="submit" class="btn danger">清理缓存</button>
                     </form>
                 </div>
 
                 <div class="panel">
                     <h3>预热</h3>
-                    <form action="/admin/cache/prewarm" method="post">
+                    <form action="/admin/cache/prewarm" method="post" data-async data-done="cache">
                         <div class="row">
                             <div class="field">
                                 <label for="prewarm_category">分类</label>
@@ -559,7 +582,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                             <div id="prewarmBar" style="height:100%;width:0;background:var(--accent,#0f8b8d);transition:width .3s"></div>
                         </div>
                         <p id="prewarmText" class="field-desc" style="margin-top:8px"></p>
-                        <form action="/admin/cache/cancel" method="post" style="margin-top:8px">
+                        <form action="/admin/cache/cancel" method="post" style="margin-top:8px" data-async data-done="cache">
                             <button type="submit" class="btn">取消预热</button>
                         </form>
                     </div>
@@ -574,7 +597,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                 </div>
                 <div class="panel">
                     <h3>API 对外域名</h3>
-                    <form action="/admin/settings" method="post">
+                    <form action="/admin/settings" method="post" data-async data-done="reload">
                         <div class="field">
                             <label for="base_url">域名</label>
                             <input type="text" id="base_url" name="base_url" value="{{.BaseURL}}"
@@ -592,7 +615,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                                 <div class="panel" style="margin-top:16px">
                     <h3>附加图库</h3>
                     <p class="field-desc">主库路径由 ECY_DATA_DIR 指定，保持不变；这里配置的目录会挂到 /lib/&lt;库名&gt;/ 下。</p>
-                    <form action="/admin/roots" method="post">
+                    <form action="/admin/roots" method="post" data-async data-done="reload">
                         {{- if .Roots}}
                         {{- range .Roots}}
                         <div class="field" style="display:flex;gap:8px">
@@ -622,7 +645,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                     <p>保存后立即生效；标语与分享语留空并保存即恢复默认文案。</p>
                 </div>
                 <div class="panel">
-                    <form action="/admin/content" method="post">
+                    <form action="/admin/content" method="post" data-async data-done="none">
                         <div class="field">
                             <label for="slogan">标语（横幅大标题下方一行）</label>
                             <textarea id="slogan" name="slogan" rows="2" placeholder="留空则恢复默认">{{.Slogan}}</textarea>
@@ -673,7 +696,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                 </div>
                 <div class="panel">
                     <h3>新增日志</h3>
-                    <form action="/admin/logs/add" method="post" onsubmit="return checkLog()">
+                    <form action="/admin/logs/add" method="post" data-async data-validate="checkLog" data-done="reload">
                         <div class="field">
                             <label for="log_text">日志内容</label>
                             <textarea id="log_text" name="log_text" rows="2"
@@ -692,8 +715,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                                 <td class="idx">{{$i}}</td>
                                 <td>{{$log}}</td>
                                 <td style="width:64px;text-align:right">
-                                    <form action="/admin/logs/delete" method="post"
-                                          onsubmit="return confirm('确认删除这条日志吗？')">
+                                    <form action="/admin/logs/delete" method="post" data-async data-done="remove-row" data-confirm="确认删除这条日志吗？" data-danger="1">
                                         <input type="hidden" name="log_index" value="{{$i}}">
                                         <button type="submit" class="btn ghost danger" style="padding:4px 12px;font-size:12px">删除</button>
                                     </form>
@@ -720,7 +742,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                     <h3><code>/@img/{{$g.Name}}</code>
                         <span class="field-desc" style="font-weight:400">{{$g.Label}}</span>
                     </h3>
-                    <form action="/admin/groups/upsert" method="post">
+                    <form action="/admin/groups/upsert" method="post" data-async data-done="reload">
                         <input type="hidden" name="orig" value="{{$g.Name}}">
                         <div class="row">
                             <div class="field"><label>分组名</label>
@@ -752,7 +774,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                             <a class="btn" href="/@img/{{$g.Name}}" target="_blank" style="text-decoration:none">打开页面</a>
                         </div>
                     </form>
-                    <form action="/admin/groups/delete" method="post" onsubmit="return confirm('删除分组 {{$g.Name}}？')" style="margin-top:8px">
+                    <form action="/admin/groups/delete" method="post" data-async data-confirm="确认删除该虚拟分组吗？" data-danger="1" data-done="reload" style="margin-top:8px">
                         <input type="hidden" name="name" value="{{$g.Name}}">
                         <button class="btn danger" type="submit">删除分组</button>
                     </form>
@@ -763,7 +785,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 
                 <div class="panel">
                     <h3>新增分组</h3>
-                    <form action="/admin/groups/upsert" method="post">
+                    <form action="/admin/groups/upsert" method="post" data-async data-done="reload">
                         <div class="row">
                             <div class="field"><label>分组名（单级，小写字母/数字/-_）</label>
                                 <input type="text" name="name" placeholder="wallpaper" required></div>
@@ -803,7 +825,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 
                 <div class="panel">
                     <h3>身份提供方</h3>
-                    <form action="/admin/sso/config" method="post">
+                    <form action="/admin/sso/config" method="post" data-async data-done="reload">
                         <div class="field">
                             <label for="sso_discovery">发现端点 / Issuer</label>
                             <div style="display:flex;gap:8px">
@@ -890,7 +912,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                                 <td><code>{{.Sub}}</code></td>
                                 <td>{{.BoundAt}}</td>
                                 <td style="text-align:right">
-                                    <form action="/admin/sso/unbind" method="post" onsubmit="return confirm('解除该绑定？')" style="display:inline">
+                                    <form action="/admin/sso/unbind" method="post" data-async data-confirm="确认解除该 SSO 绑定吗？" data-danger="1" data-done="reload" style="display:inline">
                                         <input type="hidden" name="issuer" value="{{.Issuer}}">
                                         <input type="hidden" name="sub" value="{{.Sub}}">
                                         <button type="submit" class="btn danger">解绑</button>
@@ -913,9 +935,21 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
   </main>
 </div>
 
+<dialog id="modal" class="modal" aria-labelledby="modalTitle">
+  <div class="modal-body" id="modalBody">
+    <h4 id="modalTitle">确认操作</h4>
+    <p id="modalText"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="modalCancel">取消</button>
+      <button type="button" class="btn" id="modalOk">确认</button>
+    </div>
+  </div>
+</dialog>
+<div id="imgPreview" class="img-preview"><img id="imgPreviewTag" alt=""><div class="ip-name" id="imgPreviewName"></div></div>
 <div id="toast"></div>
 <script>
 /* 分类名 / 栏目路径规则：与后端 store.IsValidSegment 保持一致 */
+var bodyEl = document.body;
 var reservedTop = ['pic', 'json', 'admin', 'img', 'docs', 'healthz', 'favicon.ico', 'api', 'lib'];
 function validName(v) {
   if (!v || v.length > 256) { return false; }
@@ -935,6 +969,40 @@ function validCategoryName(v) { return validName(v) && reservedTop.indexOf(v.spl
 var currentPage = 1;
 function currentCategory() { return document.getElementById('tableSelect').value; }
 function isVideo(name) { return /\.(mp4|webm)$/i.test(name); }
+
+/* ---------------- Toast ---------------- */
+var toastTimer;
+function toast(msg, kind) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (kind === 'err' ? 'err' : (kind === 'ok' ? 'ok' : ''));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ''; }, kind === 'err' ? 3600 : 2200);
+}
+
+/* ---------------- 模态确认 ---------------- */
+function askConfirm(text, danger) {
+  return new Promise(function (resolve) {
+    var d = document.getElementById('modal');
+    var body = document.getElementById('modalBody');
+    document.getElementById('modalText').textContent = text;
+    var ok = document.getElementById('modalOk');
+    var cancel = document.getElementById('modalCancel');
+    ok.classList.toggle('danger', !!danger);
+    body.classList.toggle('danger', !!danger);
+    function cleanup() {
+      ok.removeEventListener('click', onOk);
+      cancel.removeEventListener('click', onCancel);
+      d.removeEventListener('cancel', onCancel);
+    }
+    function onOk() { cleanup(); d.close(); resolve(true); }
+    function onCancel(e) { if (e && e.preventDefault) { e.preventDefault(); } cleanup(); d.close(); resolve(false); }
+    ok.addEventListener('click', onOk);
+    cancel.addEventListener('click', onCancel);
+    d.addEventListener('cancel', onCancel);
+    if (!d.open) { d.showModal(); }
+  });
+}
 
 /* ---------------- 视图切换 ---------------- */
 var cacheTimer = null;
@@ -960,16 +1028,15 @@ window.addEventListener('hashchange', function () { showView(location.hash.slice
 if (location.hash) { showView(location.hash.slice(1)); }
 
 /* ---------------- 抽屉 ---------------- */
-var bodyEl = document.body;
 function openDrawer() { bodyEl.classList.add('drawer'); }
 function closeDrawer() { bodyEl.classList.remove('drawer'); }
 document.getElementById('menuBtn').addEventListener('click', openDrawer);
 document.getElementById('scrim').addEventListener('click', closeDrawer);
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { closeDrawer(); }
+  if (e.key === 'Escape') { closeDrawer(); closePreview(); }
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     var v = document.querySelector('.view.show');
-    var f = v && v.querySelector('input[data-filter], input[type=search]');
+    var f = v && v.querySelector('input[data-filter]');
     if (f) { e.preventDefault(); f.focus(); }
   }
 });
@@ -994,17 +1061,95 @@ document.querySelectorAll('input[data-filter]').forEach(function (inp) {
   inp.addEventListener('input', function () { applyFilter(inp); });
 });
 
-/* ---------------- Toast ---------------- */
-var toastTimer;
-function toast(msg) {
-  var t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+/* ---------------- 异步操作 ---------------- */
+async function submitAsync(form) {
+  var v = form.dataset.validate;
+  if (v && typeof window[v] === 'function' && !window[v]()) { return; }
+  if (form.dataset.confirm) {
+    var okc = await askConfirm(form.dataset.confirm, form.dataset.danger === '1');
+    if (!okc) { return; }
+  }
+  var btn = form.querySelector('button[type=submit]');
+  if (btn) { btn.disabled = true; }
+  try {
+    // 用 urlencoded 而不是 FormData：后端部分 handler 先 ParseForm 再 PostFormValue，
+    // Go 的 ParseForm 不解析 multipart，PostFormValue 会读到空值。
+    var params = new URLSearchParams();
+    new FormData(form).forEach(function (v, k) { params.append(k, v); });
+    var res = await fetch(form.getAttribute('action'), {
+      method: 'POST',
+      body: params.toString(),
+      headers: { 'X-Async': '1', 'Content-Type': 'application/x-www-form-urlencoded' }
+    });
+    if (res.status === 401) { toast('登录已过期，请刷新页面重新登录', 'err'); return; }
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!data) { toast('操作失败（HTTP ' + res.status + '）', 'err'); return; }
+    toast(data.msg || (data.ok ? '操作成功' : '操作失败'), data.ok ? 'ok' : 'err');
+    if (data.ok) { afterDone(form, data); }
+  } catch (e) {
+    toast('网络错误：' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; }
+  }
 }
+function afterDone(form, data) {
+  var how = form.dataset.done || 'reload';
+  if (how === 'images') { loadImages(); return; }
+  if (how === 'cache') { refreshCache(); return; }
+  if (how === 'visible') { flipVisibility(form); return; }
+  if (how === 'remove-row') {
+    var tr = form.closest('tr'); if (tr) { tr.remove(); }
+    return;
+  }
+  if (how === 'none') { return; }
+  location.reload();
+}
+function flipVisibility(form) {
+  var tr = form.closest('tr');
+  if (!tr) { return; }
+  var hidden = form.dataset.hidden === '1';
+  hidden = !hidden;
+  if (hidden) { form.dataset.hidden = '1'; } else { delete form.dataset.hidden; }
+  var badge = tr.querySelector('.badge');
+  if (badge) { badge.textContent = hidden ? '已隐藏' : '展示中'; badge.className = 'badge ' + (hidden ? 'off' : 'on'); }
+  var btn = form.querySelector('button[type=submit]');
+  if (btn) { btn.textContent = hidden ? '恢复展示' : '从图库隐藏'; btn.classList.toggle('vis-restore', hidden); }
+}
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (!form || !form.matches || !form.matches('form[data-async]')) { return; }
+  e.preventDefault();
+  submitAsync(form);
+});
 
 /* ---------------- 图片管理 ---------------- */
 function loadImages() { gotoPage(1); }
+function copyText(text) {
+  var done = function () { toast('已复制链接', 'ok'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(function () { legacyCopy(text); done(); });
+  } else { legacyCopy(text); done(); }
+}
+function legacyCopy(text) {
+  var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+function openPreview(url, name) {
+  var p = document.getElementById('imgPreview');
+  document.getElementById('imgPreviewTag').src = url;
+  document.getElementById('imgPreviewName').textContent = name || '';
+  p.classList.add('show');
+}
+function closePreview() {
+  var p = document.getElementById('imgPreview');
+  if (!p) { return; }
+  p.classList.remove('show'); document.getElementById('imgPreviewTag').src = '';
+}
+document.getElementById('imgPreview').addEventListener('click', closePreview);
+
 function gotoPage(page) {
   if (page < 1) page = 1;
   var cat = currentCategory();
@@ -1021,11 +1166,13 @@ function gotoPage(page) {
       if (rows.length === 0) {
         grid.innerHTML = '<p class="empty-tip">该分类暂无图片</p>';
         pager.style.display = 'none';
+        updateSelCount();
         return;
       }
       rows.forEach(function (row) {
         var card = document.createElement('div');
         card.className = 'card';
+        card.dataset.id = row.ID;
         var label = document.createElement('label');
         var ck = document.createElement('input');
         ck.type = 'checkbox'; ck.className = 'ck'; ck.name = 'files'; ck.value = row.ID;
@@ -1038,13 +1185,34 @@ function gotoPage(page) {
           media.src = row.Link; media.muted = true; media.preload = 'metadata';
         } else {
           media = document.createElement('img');
-          media.src = row.Thumb || (row.Link + '?w=320');
+          media.src = row.Link + '?w=320';
           media.loading = 'lazy'; media.alt = row.ID;
           media.addEventListener('error', function () { media.src = row.Link; });
+          media.addEventListener('click', function () { openPreview(row.Link, row.ID); });
         }
         card.appendChild(media);
         var nm = document.createElement('div'); nm.className = 'name'; nm.textContent = row.ID; nm.title = row.ID;
         card.appendChild(nm);
+        var acts = document.createElement('div'); acts.className = 'acts';
+        var bView = document.createElement('button'); bView.type = 'button'; bView.title = '预览'; bView.textContent = '⛶';
+        bView.addEventListener('click', function (e) { e.stopPropagation(); openPreview(row.Link, row.ID); });
+        var bCopy = document.createElement('button'); bCopy.type = 'button'; bCopy.title = '复制链接'; bCopy.textContent = '⧉';
+        bCopy.addEventListener('click', function (e) { e.stopPropagation(); copyText(location.origin + row.Link); });
+        var bDel = document.createElement('button'); bDel.type = 'button'; bDel.title = '删除这张'; bDel.textContent = '✕'; bDel.className = 'del';
+        bDel.addEventListener('click', async function (e) {
+          e.stopPropagation();
+          if (!(await askConfirm('确认删除图片「' + row.ID + '」吗？此操作不可恢复。', true))) { return; }
+          var params = new URLSearchParams(); params.append('category', cat); params.append('files', row.ID);
+          try {
+            var r = await fetch('/admin/delete', { method: 'POST', body: params.toString(), headers: { 'X-Async': '1', 'Content-Type': 'application/x-www-form-urlencoded' } });
+            if (r.status === 401) { toast('登录已过期，请刷新页面重新登录', 'err'); return; }
+            var d = await r.json();
+            toast(d.msg || (d.ok ? '已删除' : '删除失败'), d.ok ? 'ok' : 'err');
+            if (d.ok) { loadImages(); }
+          } catch (err) { toast('网络错误：' + err.message, 'err'); }
+        });
+        acts.appendChild(bView); acts.appendChild(bCopy); acts.appendChild(bDel);
+        card.appendChild(acts);
         grid.appendChild(card);
       });
       var totalPages = res.total_pages || 1;
@@ -1071,25 +1239,35 @@ function updateSelCount() {
     el = document.createElement('span'); el.id = 'selCount';
     el.style.cssText = 'font-size:12.5px;color:var(--ink-3)';
     var actions = document.querySelector('#deleteForm .form-actions');
-    if (actions) actions.appendChild(el);
+    if (actions) { actions.appendChild(el); }
   }
   el.textContent = n ? ('已选 ' + n + ' 张') : '';
 }
 
+/* ---------------- 表单校验 ---------------- */
 function checkTableName() {
-  var tableName = document.getElementById('new_table_name').value.trim();
-  if (!validCategoryName(tableName)) {
-    alert('分类名不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字（如 2024-01、pixiv.1、中文目录）\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制，默认 3 段）\n4. 首段不能是 pic/json/admin/img/docs/healthz/favicon.ico');
-    return false;
+  var el = document.getElementById('new_table_name');
+  var v = el.value.trim();
+  if (!validCategoryName(v)) {
+    toast('分类名不合法：不能以 . 开头，不能含 / ? # % 或控制字符；多级用 / 分隔，最多 3 段', 'err');
+    el.focus(); return false;
   }
-  return confirm('确认创建分类：' + tableName + ' 吗？');
+  if (v.split('/').length > 1) {
+    var ok = true; /* 多级由服务端继续校验 */
+  }
+  return true;
+}
+function checkDeleteImages() {
+  var n = document.querySelectorAll('#imageGrid input[type=checkbox]:checked').length;
+  if (!n) { toast('请先勾选要删除的图片', 'err'); return false; }
+  return true;
 }
 function checkDeleteCategory() {
   var select = document.getElementById('del_cat_select');
   var confirmBox = document.getElementById('del_cat_confirm');
-  if (!select.value) { alert('请选择要删除的分类！'); return false; }
-  if (!confirmBox.checked) { alert('请先勾选确认复选框！'); return false; }
-  return confirm('确认删除分类「' + select.value + '」吗？\n该分类下的全部图片将被永久删除，不可恢复！');
+  if (!select.value) { toast('请选择要删除的分类', 'err'); return false; }
+  if (!confirmBox.checked) { toast('请先勾选确认复选框', 'err'); return false; }
+  return true;
 }
 function toggleAutoBinding() {
   var off = document.getElementById('binding_auto_off').checked;
@@ -1100,17 +1278,19 @@ function toggleAutoBinding() {
 }
 document.addEventListener('DOMContentLoaded', toggleAutoBinding);
 function checkBinding() {
-  var path = document.getElementById('binding_path').value.trim();
+  var el = document.getElementById('binding_path');
+  var path = el.value.trim();
   if (!validName(path)) {
-    alert('栏目路径不合法！\n1. 不能以 . 开头，不能含 / ? # % 或控制字符\n2. 可以用中文、空格、横线、点、数字\n3. 多级用 / 分隔（层级上限由 ECY_MAX_DEPTH 控制）');
-    return false;
+    toast('栏目路径不合法：不能以 . 开头，不能含 / ? # % 或控制字符；多级用 / 分隔', 'err');
+    el.focus(); return false;
   }
-  return confirm('确认创建栏目 /' + path + ' 吗？');
+  return true;
 }
 function checkLog() {
-  var text = document.getElementById('log_text').value.trim();
-  if (!text) { alert('日志内容不能为空！'); return false; }
-  if (text.length > 500) { alert('日志内容过长（最多 500 字）！'); return false; }
+  var el = document.getElementById('log_text');
+  var text = el.value.trim();
+  if (!text) { toast('日志内容不能为空', 'err'); el.focus(); return false; }
+  if (text.length > 500) { toast('日志内容过长（最多 500 字）', 'err'); el.focus(); return false; }
   return true;
 }
 
@@ -1132,11 +1312,11 @@ function checkLog() {
     status.textContent = '保存中…'; status.className = '';
     fetch('/admin/endpoints/reorder', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Async': '1' },
       body: params.toString()
     }).then(function (r) { return r.json(); }).then(function (res) {
-      if (res.ok) { status.textContent = '✓ 顺序已保存'; status.className = 'ok'; }
-      else { status.textContent = '✗ ' + (res.msg || '保存失败'); status.className = 'err'; }
+      if (res.ok) { status.textContent = '✓ 顺序已保存'; status.className = 'ok'; toast('顺序已保存', 'ok'); }
+      else { status.textContent = '✗ ' + (res.msg || '保存失败'); status.className = 'err'; toast((res.msg || '保存失败'), 'err'); }
     }).catch(function () { status.textContent = '✗ 网络错误，保存失败'; status.className = 'err'; });
   }
   body.querySelectorAll('tr').forEach(function (tr) {
@@ -1167,9 +1347,9 @@ function setUploadStatus(text) { document.getElementById('uploadStatus').textCon
 function uploadFiles() {
   var input = document.getElementById('files');
   var btn = document.getElementById('uploadBtn');
-  if (!input.files.length) { alert('请先选择要上传的图片'); return; }
+  if (!input.files.length) { toast('请先选择要上传的图片', 'err'); return; }
   var cat = currentCategory();
-  if (!cat) { alert('请先选择分类'); return; }
+  if (!cat) { toast('请先选择分类', 'err'); return; }
   var files = Array.prototype.slice.call(input.files);
   var batches = [];
   for (var i = 0; i < files.length; i += UPLOAD_BATCH) { batches.push(files.slice(i, i + UPLOAD_BATCH)); }
@@ -1180,16 +1360,18 @@ function uploadFiles() {
     if (idx >= batches.length) {
       input.value = ''; btn.disabled = false;
       setUploadStatus('上传完成：成功 ' + done + ' 张' + (failed ? '，失败 ' + failed + ' 张' : ''));
-      if (done) { toast('已上传 ' + done + ' 张'); loadImages(); }
+      toast('上传完成：成功 ' + done + ' 张' + (failed ? '，失败 ' + failed + ' 张' : ''), failed ? 'err' : 'ok');
+      if (done) { loadImages(); }
       return;
     }
     var fd = new FormData();
     fd.append('category', cat);
     batches[idx].forEach(function (f) { fd.append('files', f); });
-    fetch('/admin/upload', { method: 'POST', body: fd })
-      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+    fetch('/admin/upload', { method: 'POST', body: fd, headers: { 'X-Async': '1' } })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { ok: r.ok, j: j, t: t }; }); })
       .then(function (res) {
-        var m = res.t.match(/成功上传 (\d+) \/ (\d+) 张/);
+        var msg = (res.j && res.j.msg) || res.t || '';
+        var m = msg.match(/成功上传 (\d+) \/ (\d+) 张/);
         if (res.ok && m) {
           done += parseInt(m[1], 10);
           failed += parseInt(m[2], 10) - parseInt(m[1], 10);
@@ -1265,7 +1447,7 @@ function copySSOCallback() {
   var el = document.getElementById('sso_callback');
   if (!el) { return; }
   el.select(); el.setSelectionRange(0, 99999);
-  var done = function () { toast('已复制回调地址'); };
+  var done = function () { toast('已复制回调地址', 'ok'); };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(el.value).then(done).catch(function () { document.execCommand('copy'); done(); });
   } else { document.execCommand('copy'); done(); }
@@ -1297,7 +1479,17 @@ function ssoDiscover() {
 /* ---------------- 启动 ---------------- */
 document.addEventListener('DOMContentLoaded', function () {
   var sel = document.getElementById('tableSelect');
-  if (sel && sel.value) loadImages();
+  if (!sel) { return; }
+  // 默认分类若为空（0 张），自动改选第一个有图的分类，避免一打开就是空网格
+  if (sel.selectedIndex >= 0) {
+    var cur = sel.options[sel.selectedIndex];
+    if (/\(0\)\s*$/.test(cur.textContent)) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (!/\(0\)\s*$/.test(sel.options[i].textContent)) { sel.selectedIndex = i; break; }
+      }
+    }
+  }
+  if (sel.value) loadImages();
 });
 </script>
 {{- end}}

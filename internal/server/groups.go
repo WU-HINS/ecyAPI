@@ -365,11 +365,11 @@ func (s *Server) handleAdminGroupUpsert(w http.ResponseWriter, r *http.Request) 
 	label := strings.TrimSpace(r.PostFormValue("label"))
 	desc := strings.TrimSpace(r.PostFormValue("desc"))
 	if name == "" {
-		s.adminResult(w, "分组名不能为空")
+		s.adminResult(w, r, false, "分组名不能为空")
 		return
 	}
 	if !groupNameRe.MatchString(name) {
-		s.adminResult(w, "分组名只能用小写字母/数字与 - _，最长 32，且不能带 /（单级）")
+		s.adminResult(w, r, false, "分组名只能用小写字母/数字与 - _，最长 32，且不能带 /（单级）")
 		return
 	}
 	// 接受「真实分类」与「父目录聚合」：像 /pixiv 这种自身没图、只有子目录的路径也能入选
@@ -397,7 +397,7 @@ func (s *Server) handleAdminGroupUpsert(w http.ResponseWriter, r *http.Request) 
 		members = append(members, c)
 	}
 	if len(members) == 0 {
-		s.adminResult(w, "至少要包含一个存在的分类（勾选或手填都可以）")
+		s.adminResult(w, r, false, "至少要包含一个存在的分类（勾选或手填都可以）")
 		return
 	}
 
@@ -408,7 +408,7 @@ func (s *Server) handleAdminGroupUpsert(w http.ResponseWriter, r *http.Request) 
 			continue // 被本次更新替换
 		}
 		if g.Name == name {
-			s.adminResult(w, "分组名 "+name+" 已存在")
+			s.adminResult(w, r, true, "分组名 "+name+" 已存在")
 			return
 		}
 		list = append(list, g)
@@ -418,7 +418,7 @@ func (s *Server) handleAdminGroupUpsert(w http.ResponseWriter, r *http.Request) 
 	}
 	list = append(list, virtualGroup{Name: name, Label: label, Desc: desc, Categories: members})
 	if err := s.saveGroups(list); err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：保存虚拟分组 /@img/%s（%d 个分类）", name, len(members))
@@ -426,7 +426,7 @@ func (s *Server) handleAdminGroupUpsert(w http.ResponseWriter, r *http.Request) 
 	if len(ignored) > 0 {
 		msg += fmt.Sprintf("；忽略 %d 个不存在的分类：%s", len(ignored), joinCapped(ignored, 5))
 	}
-	s.adminResult(w, msg)
+	s.adminResult(w, r, true, msg)
 }
 
 // handleAdminGroupDelete 删除一个虚拟分组。
@@ -447,15 +447,15 @@ func (s *Server) handleAdminGroupDelete(w http.ResponseWriter, r *http.Request) 
 		list = append(list, g)
 	}
 	if !found {
-		s.adminResult(w, "分组不存在")
+		s.adminResult(w, r, false, "分组不存在")
 		return
 	}
 	if err := s.saveGroups(list); err != nil {
-		s.adminResult(w, "删除失败: "+err.Error())
+		s.adminResult(w, r, false, "删除失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：删除虚拟分组 /@img/%s", name)
-	s.adminResult(w, "已删除分组 /@img/"+name)
+	s.adminResult(w, r, true, "已删除分组 /@img/"+name)
 }
 
 // joinCapped 最多列 n 个名字，其余折叠成「等 N 个」。

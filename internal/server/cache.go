@@ -242,13 +242,13 @@ func (s *Server) handleAdminCacheCancel(w http.ResponseWriter, r *http.Request) 
 	p.mu.Lock()
 	if !p.running {
 		p.mu.Unlock()
-		s.adminResult(w, "当前没有运行中的预热任务")
+		s.adminResult(w, r, false, "当前没有运行中的预热任务")
 		return
 	}
 	p.cancel = true
 	p.mu.Unlock()
 	log.Printf("管理操作：取消预热")
-	s.adminResult(w, "已请求取消预热，当前项完成后停止。")
+	s.adminResult(w, r, true, "已请求取消预热，当前项完成后停止。")
 }
 
 // prewarmYield 判断当前是否适合做预热：
@@ -365,13 +365,13 @@ func (s *Server) handleAdminCacheClear(w http.ResponseWriter, r *http.Request) {
 	}
 	before, err := s.clearCaches()
 	if err != nil {
-		s.adminResult(w, "清理失败: "+err.Error())
+		s.adminResult(w, r, false, "清理失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：清理缓存（图库页 %d 个 / %.1f MB，缩略图 %d 个 / %.1f MB）",
 		before.GalleryFiles, float64(before.GalleryBytes)/1048576,
 		before.ThumbFiles, float64(before.ThumbBytes)/1048576)
-	s.adminResult(w, fmt.Sprintf("缓存已清理：图库页 %d 个（%.1f MB）、缩略图 %d 个（%.1f MB）",
+	s.adminResult(w, r, true, fmt.Sprintf("缓存已清理：图库页 %d 个（%.1f MB）、缩略图 %d 个（%.1f MB）",
 		before.GalleryFiles, float64(before.GalleryBytes)/1048576,
 		before.ThumbFiles, float64(before.ThumbBytes)/1048576))
 }
@@ -385,18 +385,18 @@ func (s *Server) handleAdminCachePrewarm(w http.ResponseWriter, r *http.Request)
 	category := strings.TrimSpace(r.PostFormValue("category"))
 	width, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("width")))
 	if width != 0 && (width < previewMinWidth || width > previewMaxWidth) {
-		s.adminResult(w, fmt.Sprintf("缩略图宽度需在 %d~%d 之间（0 表示只预热图库页）", previewMinWidth, previewMaxWidth))
+		s.adminResult(w, r, false, fmt.Sprintf("缩略图宽度需在 %d~%d 之间（0 表示只预热图库页）", previewMinWidth, previewMaxWidth))
 		return
 	}
 
 	var cats []string
 	if category != "" {
 		if !s.validCategory(category) {
-			s.adminResult(w, "分类不合法")
+			s.adminResult(w, r, false, "分类不合法")
 			return
 		}
 		if _, err := s.st.CountWith(r.Context(), category, store.OrientationAny); err != nil {
-			s.adminResult(w, "分类不存在")
+			s.adminResult(w, r, false, "分类不存在")
 			return
 		}
 		cats = []string{category}
@@ -409,15 +409,15 @@ func (s *Server) handleAdminCachePrewarm(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if len(cats) == 0 {
-		s.adminResult(w, "没有可预热的分类")
+		s.adminResult(w, r, false, "没有可预热的分类")
 		return
 	}
 	if !s.startPrewarm(cats, width) {
-		s.adminResult(w, "已有预热任务在运行，请稍后查看进度")
+		s.adminResult(w, r, false, "已有预热任务在运行，请稍后查看进度")
 		return
 	}
 	log.Printf("管理操作：启动预热（%d 个分类，缩略图宽度 %d）", len(cats), width)
-	s.adminResult(w, fmt.Sprintf("预热已开始：%d 个分类，缩略图宽度 %d（0 表示只渲染图库页），进度见本页", len(cats), width))
+	s.adminResult(w, r, true, fmt.Sprintf("预热已开始：%d 个分类，缩略图宽度 %d（0 表示只渲染图库页），进度见本页", len(cats), width))
 }
 
 // handleAdminCacheStatus 返回预热进度与缓存占用（JSON）。

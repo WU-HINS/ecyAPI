@@ -218,17 +218,17 @@ func (s *Server) handleAdminUpload(w http.ResponseWriter, r *http.Request) {
 	// 先解析再取字段：请求体被 MaxBytesReader 拦下时，FormValue 会拿到空值，
 	// 那样用户只会看到「分类名不合法」，掩盖真正的原因（请求体过大）。
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
-		s.adminResult(w, "解析上传失败: "+err.Error())
+		s.adminResult(w, r, false, "解析上传失败: "+err.Error())
 		return
 	}
 	category := strings.TrimSpace(r.FormValue("category"))
 	if !s.storeIsValid(category) {
-		s.adminResult(w, "分类名不合法")
+		s.adminResult(w, r, false, "分类名不合法")
 		return
 	}
 	files := r.MultipartForm.File["files"]
 	if len(files) == 0 {
-		s.adminResult(w, "未选择文件")
+		s.adminResult(w, r, false, "未选择文件")
 		return
 	}
 	saved := 0
@@ -243,7 +243,7 @@ func (s *Server) handleAdminUpload(w http.ResponseWriter, r *http.Request) {
 		src.Close()
 	}
 	log.Printf("管理操作：上传 %d/%d 个文件到分类 %s（客户端 %s）", saved, len(files), category, clientIP(r))
-	s.adminResult(w, fmt.Sprintf("成功上传 %d / %d 张图片到分类 %s", saved, len(files), category))
+	s.adminResult(w, r, true, fmt.Sprintf("成功上传 %d / %d 张图片到分类 %s", saved, len(files), category))
 }
 
 // handleAdminDelete 删除分类内图片（支持批量）。
@@ -254,21 +254,21 @@ func (s *Server) handleAdminDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	category := strings.TrimSpace(r.FormValue("category"))
 	if !s.storeIsValid(category) {
-		s.adminResult(w, "分类名不合法")
+		s.adminResult(w, r, false, "分类名不合法")
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		s.adminResult(w, "参数错误")
+		s.adminResult(w, r, false, "参数错误")
 		return
 	}
 	names := r.Form["files"]
 	if len(names) == 0 {
-		s.adminResult(w, "未选择要删除的图片")
+		s.adminResult(w, r, false, "未选择要删除的图片")
 		return
 	}
 	n, err := s.admin.DeleteFiles(r.Context(), category, names)
 	if err != nil {
-		s.adminResult(w, "删除失败: "+err.Error())
+		s.adminResult(w, r, false, "删除失败: "+err.Error())
 		return
 	}
 	// 同步清理被删图片的压缩预览缓存。
@@ -276,7 +276,7 @@ func (s *Server) handleAdminDelete(w http.ResponseWriter, r *http.Request) {
 		s.cleanupPreviewCache(category, name)
 	}
 	log.Printf("管理操作：删除分类 %s 下 %d 张图片（%s）", category, n, strings.Join(names, ", "))
-	s.adminResult(w, fmt.Sprintf("已删除 %d 张图片", n))
+	s.adminResult(w, r, true, fmt.Sprintf("已删除 %d 张图片", n))
 }
 
 // handleAdminCreate 新建分类目录，并同步创建首页栏目（卡片 + /分类 跳转接口）。
@@ -289,17 +289,17 @@ func (s *Server) handleAdminCreate(w http.ResponseWriter, r *http.Request) {
 	label := strings.TrimSpace(r.PostFormValue("new_table_label"))
 	desc := strings.TrimSpace(r.PostFormValue("new_table_desc"))
 	if hasReservedTop(name) {
-		s.adminResult(w, "分类名不能以 "+strings.SplitN(name, "/", 2)[0]+" 开头（与内置接口冲突）")
+		s.adminResult(w, r, false, "分类名不能以 "+strings.SplitN(name, "/", 2)[0]+" 开头（与内置接口冲突）")
 		return
 	}
 	if !s.validCategory(name) {
-		s.adminResult(w, "分类名不合法：不能为空、不能以 . 开头、不能含 / ? # % 或控制字符；多级用 / 分隔，最多 3 段，每段 ≤128 字节")
+		s.adminResult(w, r, false, "分类名不合法：不能为空、不能以 . 开头、不能含 / ? # % 或控制字符；多级用 / 分隔，最多 3 段，每段 ≤128 字节")
 		return
 	}
 	if err := s.admin.CreateCategory(r.Context(), name); err != nil {
 		// 目录已存在时继续补齐首页栏目，兼容此前只建了目录的旧数据。
 		if !strings.Contains(err.Error(), "已存在") {
-			s.adminResult(w, "创建失败: "+err.Error())
+			s.adminResult(w, r, false, "创建失败: "+err.Error())
 			return
 		}
 	}
@@ -314,17 +314,17 @@ func (s *Server) handleAdminCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if addErr != nil {
 		if !strings.Contains(addErr.Error(), "已存在") {
-			s.adminResult(w, "分类创建成功，但首页栏目添加失败: "+addErr.Error())
+			s.adminResult(w, r, false, "分类创建成功，但首页栏目添加失败: "+addErr.Error())
 			return
 		}
 	}
 	if auto {
 		log.Printf("管理操作：创建分类 %s（标签 %q，自动横竖）", name, label)
-		s.adminResult(w, "分类 "+name+" 创建成功，栏目 /"+name+" 已上线（按设备自动分横竖：桌面出横图、移动端出竖图）。")
+		s.adminResult(w, r, true, "分类 "+name+" 创建成功，栏目 /"+name+" 已上线（按设备自动分横竖：桌面出横图、移动端出竖图）。")
 		return
 	}
 	log.Printf("管理操作：创建分类 %s（标签 %q，单端）", name, label)
-	s.adminResult(w, "分类 "+name+" 创建成功，首页栏目 /"+name+" 已同步上线（不区分设备）！")
+	s.adminResult(w, r, true, "分类 "+name+" 创建成功，首页栏目 /"+name+" 已同步上线（不区分设备）！")
 }
 
 // handleAdminBinding 新增双端自适应绑定栏目。
@@ -342,17 +342,17 @@ func (s *Server) handleAdminBinding(w http.ResponseWriter, r *http.Request) {
 	// 表单默认开启；勾选「关闭自动横竖」时提交 binding_auto=0，改用移动端分类。
 	if r.PostFormValue("binding_auto") != "0" {
 		if err := s.addAdaptive(path, desk, label, desc); err != nil {
-			s.adminResult(w, "创建失败: "+err.Error())
+			s.adminResult(w, r, false, "创建失败: "+err.Error())
 			return
 		}
-		s.adminResult(w, "自动横竖栏目 /"+path+" 创建成功：桌面端取横图，移动端取竖图（同一分类 "+desk+"）。")
+		s.adminResult(w, r, true, "自动横竖栏目 /"+path+" 创建成功：桌面端取横图，移动端取竖图（同一分类 "+desk+"）。")
 		return
 	}
 	if err := s.addBinding(path, desk, mobile, label, desc); err != nil {
-		s.adminResult(w, "创建失败: "+err.Error())
+		s.adminResult(w, r, false, "创建失败: "+err.Error())
 		return
 	}
-	s.adminResult(w, "双端栏目 /"+path+" 创建成功！")
+	s.adminResult(w, r, true, "双端栏目 /"+path+" 创建成功！")
 }
 
 // handleAdminSettings 保存站点设置：对外 API 域名。
@@ -363,18 +363,18 @@ func (s *Server) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := strings.TrimSpace(r.PostFormValue("base_url"))
 	if raw != "" && normalizeBaseURL(raw) == "" {
-		s.adminResult(w, "域名格式不正确，示例：https://api.example.com")
+		s.adminResult(w, r, false, "域名格式不正确，示例：https://api.example.com")
 		return
 	}
 	if err := s.setBaseURL(raw); err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	if normalizeBaseURL(raw) == "" {
-		s.adminResult(w, "已清空域名设置，链接将按当前请求自动推断。")
+		s.adminResult(w, r, true, "已清空域名设置，链接将按当前请求自动推断。")
 		return
 	}
-	s.adminResult(w, "域名已保存，API 输出链接将使用 "+normalizeBaseURL(raw))
+	s.adminResult(w, r, true, "域名已保存，API 输出链接将使用 "+normalizeBaseURL(raw))
 }
 
 // handleAdminContent 保存首页文案：slogan / 分享语 / ICP 备案号文字与链接。
@@ -388,10 +388,10 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request) {
 	icp := r.PostFormValue("icp")
 	icpURL := r.PostFormValue("icp_url")
 	if err := s.setContent(slogan, share, icp, icpURL); err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
-	s.adminResult(w, "首页文案已保存。")
+	s.adminResult(w, r, true, "首页文案已保存。")
 }
 
 // handleAdminLogAdd 新增一条改动日志（插入到最顶部）。
@@ -401,10 +401,10 @@ func (s *Server) handleAdminLogAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.addLog(r.PostFormValue("log_text")); err != nil {
-		s.adminResult(w, "添加失败: "+err.Error())
+		s.adminResult(w, r, false, "添加失败: "+err.Error())
 		return
 	}
-	s.adminResult(w, "改动日志已添加。")
+	s.adminResult(w, r, true, "改动日志已添加。")
 }
 
 // handleAdminLogDelete 按序号删除一条改动日志。
@@ -415,14 +415,14 @@ func (s *Server) handleAdminLogDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	index, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("log_index")))
 	if err != nil {
-		s.adminResult(w, "序号不合法")
+		s.adminResult(w, r, false, "序号不合法")
 		return
 	}
 	if err := s.deleteLog(index); err != nil {
-		s.adminResult(w, "删除失败: "+err.Error())
+		s.adminResult(w, r, false, "删除失败: "+err.Error())
 		return
 	}
-	s.adminResult(w, "改动日志已删除。")
+	s.adminResult(w, r, true, "改动日志已删除。")
 }
 
 // handleAdminEndpointsReorder 拖拽排序保存：接收完整栏目顺序并整体重排。
@@ -459,28 +459,28 @@ func (s *Server) handleAdminGalleryVisibility(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		s.adminResult(w, "参数错误")
+		s.adminResult(w, r, false, "参数错误")
 		return
 	}
 	category := strings.TrimSpace(r.PostFormValue("category"))
 	if !s.storeIsValid(category) {
-		s.adminResult(w, "分类名不合法")
+		s.adminResult(w, r, false, "分类名不合法")
 		return
 	}
 	// 分类须真实存在，防止开关一个不存在的名字
 	if _, err := s.st.Count(r.Context(), category); err != nil {
-		s.adminResult(w, "分类不存在")
+		s.adminResult(w, r, false, "分类不存在")
 		return
 	}
 	hidden, err := s.toggleGalleryHidden(category)
 	if err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	if hidden {
-		s.adminResult(w, "分类 "+category+" 已设置为不在图库展示。")
+		s.adminResult(w, r, true, "分类 "+category+" 已设置为不在图库展示。")
 	} else {
-		s.adminResult(w, "分类 "+category+" 已恢复在图库展示。")
+		s.adminResult(w, r, true, "分类 "+category+" 已恢复在图库展示。")
 	}
 }
 
@@ -492,16 +492,16 @@ func (s *Server) handleAdminCategoryDelete(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		s.adminResult(w, "参数错误")
+		s.adminResult(w, r, false, "参数错误")
 		return
 	}
 	category := strings.TrimSpace(r.PostFormValue("category"))
 	if !s.storeIsValid(category) {
-		s.adminResult(w, "分类名不合法")
+		s.adminResult(w, r, false, "分类名不合法")
 		return
 	}
 	if r.PostFormValue("confirm_delete") != "1" {
-		s.adminResult(w, "请先勾选确认复选框再删除")
+		s.adminResult(w, r, false, "请先勾选确认复选框再删除")
 		return
 	}
 	// 先统计图片数量用于结果提示
@@ -509,19 +509,19 @@ func (s *Server) handleAdminCategoryDelete(w http.ResponseWriter, r *http.Reques
 	// 下线引用该分类的首页栏目
 	removed, err := s.removeEndpointsByCategory(category)
 	if err != nil {
-		s.adminResult(w, "栏目下线失败: "+err.Error())
+		s.adminResult(w, r, false, "栏目下线失败: "+err.Error())
 		return
 	}
 	// 删除分类目录及全部图片，并同步清理该分类的压缩预览缓存
 	if err := s.admin.DeleteCategory(r.Context(), category); err != nil {
-		s.adminResult(w, "删除失败: "+err.Error())
+		s.adminResult(w, r, false, "删除失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：删除分类 %s（%d 张图，下线 %d 个栏目）", category, count, len(removed))
 	s.cleanupPreviewCache(category, "")
 	// 顺带清掉图库隐藏列表中该分类的残留记录
 	if err := s.pruneGalleryHidden(s.sortedCategories(r.Context())); err != nil {
-		s.adminResult(w, "分类已删除，但清理图库隐藏记录失败: "+err.Error())
+		s.adminResult(w, r, false, "分类已删除，但清理图库隐藏记录失败: "+err.Error())
 		return
 	}
 	msg := fmt.Sprintf("分类 %s 已删除（含 %d 张图片）。", category, count)
@@ -530,7 +530,7 @@ func (s *Server) handleAdminCategoryDelete(w http.ResponseWriter, r *http.Reques
 	} else {
 		msg += "没有栏目引用该分类。"
 	}
-	s.adminResult(w, msg)
+	s.adminResult(w, r, true, msg)
 }
 
 // handleAdminUpdate 旧接口保留：不再支持按链接编辑，提示使用图片管理。
@@ -539,7 +539,7 @@ func (s *Server) handleAdminUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "未授权", http.StatusUnauthorized)
 		return
 	}
-	s.adminResult(w, "链接编辑已停用，请使用图片上传/删除管理。")
+	s.adminResult(w, r, false, "链接编辑已停用，请使用图片上传/删除管理。")
 }
 
 // adminDataPageSize 后台图片预览每页数量。
@@ -605,9 +605,32 @@ func (s *Server) handleAdminData(w http.ResponseWriter, r *http.Request) {
 // （含 ECY_MAX_DEPTH 层级上限），避免两边口径不一致。
 func (s *Server) storeIsValid(name string) bool { return s.validCategory(name) }
 
-func (s *Server) adminResult(w http.ResponseWriter, msg string) {
+// wantsAsync 请求是否是前端异步操作（fetch 带 X-Async: 1，或 ?async=1）。
+func wantsAsync(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	return r.Header.Get("X-Async") == "1" || r.URL.Query().Get("async") == "1"
+}
+
+// adminResult 输出一次后台操作的结果。
+//
+// 异步请求（前端默认）：返回 JSON {ok, msg}，由页面就地提示，不跳转、不丢当前视图。
+// 普通表单提交（无 JS 兜底）：返回一个结果页并在 1.2 秒后回到后台。
+func (s *Server) adminResult(w http.ResponseWriter, r *http.Request, ok bool, msg string) {
+	if wantsAsync(r) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok, "msg": msg})
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	plain := strings.NewReplacer("<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;")
-	w.Write([]byte(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>结果</title></head><body style="font-family:sans-serif;text-align:center;padding-top:60px"><p>` + plain.Replace(msg) + `</p><script>setTimeout(function(){location.href='/admin'},1200)</script></body></html>`))
+	color := "#1a8a4a"
+	if !ok {
+		color = "#d23f31"
+	}
+	w.Write([]byte(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>结果</title></head><body style="font-family:sans-serif;text-align:center;padding-top:60px"><p style="color:` + color + `">` + plain.Replace(msg) + `</p><script>setTimeout(function(){location.href='/admin'},1200)</script></body></html>`))
 }

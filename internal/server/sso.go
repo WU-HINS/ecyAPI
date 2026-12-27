@@ -472,7 +472,7 @@ func (s *Server) handleSSOConfig(w http.ResponseWriter, r *http.Request) {
 	cfg.RedirectURL = strings.TrimSpace(r.PostFormValue("redirect_url"))
 	if cfg.RedirectURL != "" && cfg.RedirectURL != s.callbackURL(r, ssoProvider{}) {
 		if err := validRedirectURL(cfg.RedirectURL); err != nil {
-			s.adminResult(w, err.Error())
+			s.adminResult(w, r, true, err.Error())
 			return
 		}
 	}
@@ -483,11 +483,11 @@ func (s *Server) handleSSOConfig(w http.ResponseWriter, r *http.Request) {
 		cfg.Mode = "auto"
 	}
 	if cfg.Enabled && (cfg.AuthorizationEndpoint == "" || cfg.TokenEndpoint == "" || cfg.ClientID == "") {
-		s.adminResult(w, "启用 SSO 需要至少填写授权端点、token 端点与 client_id")
+		s.adminResult(w, r, false, "启用 SSO 需要至少填写授权端点、token 端点与 client_id")
 		return
 	}
 	if cfg.SSOOnly && len(cfg.Bindings) == 0 {
-		s.adminResult(w, "开启「仅使用 SSO」前，请先绑定至少一个 SSO 账号，否则会把自己锁在门外")
+		s.adminResult(w, r, false, "开启「仅使用 SSO」前，请先绑定至少一个 SSO 账号，否则会把自己锁在门外")
 		return
 	}
 	s.sso.mu.Lock()
@@ -495,12 +495,12 @@ func (s *Server) handleSSOConfig(w http.ResponseWriter, r *http.Request) {
 	err := s.saveSSOLocked()
 	s.sso.mu.Unlock()
 	if err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：SSO 配置已保存（启用=%v 仅SSO=%v 模式=%s 端点=%s）",
 		cfg.Enabled, cfg.SSOOnly, cfg.Mode, cfg.AuthorizationEndpoint)
-	s.adminResult(w, "SSO 配置已保存")
+	s.adminResult(w, r, true, "SSO 配置已保存")
 }
 
 // handleSSODiscover 拉取发现文档，返回给前端自动填充。
@@ -554,9 +554,9 @@ func (s *Server) handleSSOUnbind(w http.ResponseWriter, r *http.Request) {
 	err := s.saveSSOLocked()
 	s.sso.mu.Unlock()
 	if err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	log.Printf("管理操作：解除 SSO 绑定 %s / %s", iss, sub)
-	s.adminResult(w, "已解除绑定")
+	s.adminResult(w, r, true, "已解除绑定")
 }

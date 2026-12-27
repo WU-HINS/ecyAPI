@@ -6,6 +6,7 @@ package server
 // 保存到 data/roots.json 并立即让 store 重扫。
 
 import (
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ func (s *Server) handleAdminRoots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		s.adminResult(w, "表单解析失败")
+		s.adminResult(w, r, false, "表单解析失败")
 		return
 	}
 	names := r.PostForm["name"]
@@ -34,11 +35,11 @@ func (s *Server) handleAdminRoots(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if strings.ContainsAny(name, "/\\") {
-			s.adminResult(w, "库名不能包含斜杠: "+name)
+			s.adminResult(w, r, false, "库名不能包含斜杠: "+name)
 			return
 		}
 		if seen[name] {
-			s.adminResult(w, "库名重复: "+name)
+			s.adminResult(w, r, false, "库名重复: "+name)
 			return
 		}
 		seen[name] = true
@@ -47,7 +48,7 @@ func (s *Server) handleAdminRoots(w http.ResponseWriter, r *http.Request) {
 
 	file := filepath.Join(filepath.Dir(s.cfg.DataDir), "roots.json")
 	if err := config.SaveRootsFile(file, out); err != nil {
-		s.adminResult(w, "保存失败: "+err.Error())
+		s.adminResult(w, r, false, "保存失败: "+err.Error())
 		return
 	}
 	roots := make([]store.Root, 0, len(out))
@@ -57,6 +58,10 @@ func (s *Server) handleAdminRoots(w http.ResponseWriter, r *http.Request) {
 	if up, ok := s.st.(interface{ SetExtraRoots([]store.Root) }); ok {
 		up.SetExtraRoots(roots)
 	}
-	// 保存成功后跳回设置页（#settings 让前台 JS 切到对应视图）
+	// 异步请求：就地提示，不跳转；普通表单提交仍跳回设置页。
+	if wantsAsync(r) {
+		s.adminResult(w, r, true, fmt.Sprintf("已保存 %d 个附加图库，扫描已启动", len(out)))
+		return
+	}
 	http.Redirect(w, r, "/admin#settings", http.StatusSeeOther)
 }
