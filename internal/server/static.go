@@ -2,8 +2,9 @@ package server
 
 // static.go — 内置静态资源（看板娘 /@index/*）。
 //
-// 仓库里只放「小文件」（脚本、配置、光标、字体，约 4 MB）；看板娘的动画 webm 有 50 MB，
-// 不入库：由 tools/fetchassets 下载到运行目录（默认 data/static），
+// 仓库里只放「小文件」（脚本、配置、光标、字体，约 4 MB）；看板娘的动画
+// （上游 2026-11 起为 WebP，此前为 WebM）有几十 MB，不入库：由 tools/fetchassets
+// 下载到运行目录（默认 data/static），Docker 镜像在构建时一并放入 /app/static。
 // 服务端按「磁盘优先、内置兜底」的顺序提供，所以缺动画时页面依然能用。
 
 import (
@@ -22,6 +23,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"ecyapi/internal/petassets"
 )
 
 //go:embed all:static/index
@@ -153,25 +156,35 @@ func copyFile(src, dst string, fi os.FileInfo) error {
 	return nil
 }
 
-// warnMissingPetAssets 启动时检查看板娘动画是否已安装（webm 体积大，不随二进制分发）。
-// 缺动画时页面仍能用，但控制台会一直刷 404，所以在日志里明确提示一次。
+// warnMissingPetAssets 启动时检查看板娘动画是否已安装（体积大，不随二进制分发）。
+// 期望的目录与扩展名取自 dsh-pet.standalone.js：上游已从 assets/webm 改为
+// assets/webp，只看 webm 会误判。缺动画时控制台会一直刷 404，这里明确提示一次。
 func (s *Server) warnMissingPetAssets() {
-	dir := filepath.Join(s.staticDir, "assets", "webm")
-	entries, err := os.ReadDir(dir)
-	if err == nil {
-		n := 0
-		for _, e := range entries {
-			if strings.HasSuffix(strings.ToLower(e.Name()), ".webm") {
-				n++
-			}
-		}
-		if n > 0 {
-			return
+	roots := s.staticRoots()
+	if len(roots) == 0 {
+		return
+	}
+	dirName, ext := "webp", ".webp"
+	for _, root := range roots {
+		if js, err := os.ReadFile(filepath.Join(root, "dsh-pet.standalone.js")); err == nil {
+			dirName, ext = petassets.AssetFormat(js)
+			break
 		}
 	}
-	log.Printf("提示：看板娘动画未安装（%s 下没有 .webm），首页会报动画 404；"+
-		"执行 make assets、或改用带素材的完整包；Docker 下若把卷挂在 /app/data，"+
-		"镜像里的素材会被卷遮住——新版镜像已改放到 /app/static，旧镜像可用 docker cp 取出素材", dir)
+	for _, root := range roots {
+		entries, err := os.ReadDir(filepath.Join(root, "assets", dirName))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if strings.HasSuffix(strings.ToLower(e.Name()), ext) {
+				return
+			}
+		}
+	}
+	log.Printf("提示：看板娘动画未安装（%s 下没有 *%s），首页会报动画 404；"+
+		"执行 make assets、ecyapi -fetch-assets，或改用带素材的完整包 / 官方 Docker 镜像（启动时自动同步 /app/static）",
+		filepath.Join(roots[0], "assets", dirName), ext)
 }
 
 // staticVersionRe 匹配版本前缀（v + 6~16 位十六进制）。
@@ -223,17 +236,31 @@ func (s *Server) staticAssetVersion() string {
 			return nil
 		})
 	}
-	// 磁盘素材（webm 等）：按名字+大小+修改时间摘要，不读内容（50MB 太贵）
+	// 磁盘素材：动画（webp / webm）按名字+大小+修改时间摘要，不读内容（几十 MB 太贵）；
+	// 看板娘脚本与配置会随上游更新（例如 webm → webp），内容读入摘要，几十 KB 可接受。
 	for _, root := range s.staticRoots() {
-		_ = filepath.WalkDir(filepath.Join(root, "assets", "webm"), func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
+		for _, rel := range []string{"dsh-pet.standalone.js", "assets/config.jsonc"} {
+			p := filepath.Join(root, filepath.FromSlash(rel))
+			fi, ferr := os.Stat(p)
+			if ferr != nil || !fi.Mode().IsRegular() {
+				continue
+			}
+			fmt.Fprintf(h, "pet:%s:%d;", p, fi.Size())
+			if data, rerr := os.ReadFile(p); rerr == nil {
+				h.Write(data)
+			}
+		}
+		for _, dir := range []string{"webp", "webm"} {
+			_ = filepath.WalkDir(filepath.Join(root, "assets", dir), func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return nil
+				}
+				if fi, ferr := d.Info(); ferr == nil {
+					fmt.Fprintf(h, "%s:%d:%d;", p, fi.Size(), fi.ModTime().UnixNano())
+				}
 				return nil
-			}
-			if fi, ferr := d.Info(); ferr == nil {
-				fmt.Fprintf(h, "%s:%d:%d;", p, fi.Size(), fi.ModTime().UnixNano())
-			}
-			return nil
-		})
+			})
+		}
 	}
 	sum := h.Sum(nil)
 	return hex.EncodeToString(sum[:4]) // 8 位十六进制

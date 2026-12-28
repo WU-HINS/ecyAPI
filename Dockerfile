@@ -9,18 +9,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libwebp-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-# FETCH_ASSETS=1（默认）：构建上下文里没有素材时，用容器内的 Go 工具链自动下载一次，
-# 这样直接 docker build . 出来的镜像就带看板娘动画，不用先跑 make assets。
-# CI 每次推送的镜像传 --build-arg FETCH_ASSETS=0 跳过（构建更快）。
+# FETCH_ASSETS=1（默认）：构建时用容器内的 Go 工具链同步看板娘素材（脚本、配置、
+# 动画），这样直接 docker build . 出来的镜像就带看板娘动画，不用先跑 make assets。
+# 已有动画只校验、不重复下载；CI 每次推送的镜像传 --build-arg FETCH_ASSETS=0 跳过（构建更快）。
 ARG FETCH_ASSETS=1
 COPY go.mod go.sum ./
 RUN go mod download
 # 整份上下文拷进来：构建需要 internal/，还要把（可选的）static/ 静态资源带进镜像。
 COPY . .
 RUN mkdir -p /src/static && \
-    if [ "$FETCH_ASSETS" = "1" ] && [ -z "$(ls -A /src/static/assets/webm 2>/dev/null)" ]; then \
-      echo "上下文没有素材，开始下载到 /src/static ..." && \
-      go run ./tools/fetchassets -dir /src/static || echo "素材下载失败：镜像将不含动画（可容器内用 ecyapi -fetch-assets 补）"; \
+    if [ "$FETCH_ASSETS" = "1" ]; then \
+      echo "同步看板娘素材到 /src/static ..." && \
+      go run ./tools/fetchassets -dir /src/static || echo "素材下载失败：镜像将不含最新动画（可容器内用 ecyapi -fetch-assets 补）"; \
     fi
 RUN CGO_ENABLED=1 go build -tags webp_system -trimpath \
       -ldflags="-s -w -extldflags '-static'" -o /out/ecyapi ./cmd/server
@@ -32,7 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /out/ecyapi /app/ecyapi
-# 看板娘素材的来源放在 /app/static（镜像层）；运行目录 /app/data 通常是数据卷，
+# 看板娘素材（脚本、配置、动画 WebP）的来源放在 /app/static（镜像层）；运行目录 /app/data 通常是数据卷，
 # 挂载会盖住镜像里的同名目录，所以启动时把素材同步进 /app/data/static
 # （静态资源同步见 internal/server/static.go：只补缺失/更新的文件）。
 COPY --from=builder /src/static /app/static

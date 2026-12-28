@@ -58,6 +58,13 @@ jobs:
       - name: 下载静态资源
         run: |
           go run ./tools/fetchassets -dir static
+          n="$(find static/assets/webp -type f -name '*.webp' 2>/dev/null | wc -l)"
+          m="$(find static/assets/webm -type f -name '*.webm' 2>/dev/null | wc -l)"
+          echo "动画素材：webp=$n webm=$m"
+          if [ "$((n + m))" -lt 20 ]; then
+            echo "动画素材数量异常（$((n + m)) 个），中止发版"
+            exit 1
+          fi
           du -sh static
           find static -type f | wc -l
       - name: 打包独立素材包
@@ -184,7 +191,7 @@ jobs:
 
           完整包（含看板娘素材，开箱即用）：
             ecyapi-$V-linux-amd64.tar.gz / ecyapi-$V-linux-arm64.tar.gz
-            解压后：ecyapi 二进制 + data/static（脚本、配置、字体、99 个动画）
+            解压后：ecyapi 二进制 + data/static（脚本、配置、字体、看板娘 webp 动画）
           裸二进制：ecyapi-$V-linux-amd64 / ecyapi-$V-linux-arm64（不含素材）
           素材包：ecyapi-$V-static-assets.tar.gz（给已有部署补素材用）
           Docker：ghcr.io/${{ github.repository }}:$V（多架构清单，镜像内已含素材）

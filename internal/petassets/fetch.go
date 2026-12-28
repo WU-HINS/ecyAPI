@@ -1,12 +1,14 @@
 // Package petassets 下载看板娘（dsh-pet）的静态资源。
 //
-// 仓库只内置脚本/配置/光标/字体；动画 webm 约 50 MB，不随二进制分发。
+// 仓库只内置脚本/配置/光标/字体；动画（上游 2026-11 起为 WebP，此前为 WebM）
+// 有几十 MB，不随二进制分发。
 // 两种用法：
 //   - 命令行：go run ./tools/fetchassets -dir data/static
 //   - 服务端内置：ecyapi -fetch-assets（Docker 里补素材最方便）
 package petassets
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,23 +44,36 @@ func Fetch(dir, base string, logf func(format string, args ...any)) (Result, err
 	}
 	var res Result
 
-	// 1) 脚本、配置、光标、字体
-	must := []struct{ urlPath, rel string }{
-		{"/dsh-pet.standalone.js", "dsh-pet.standalone.js"},
-		{"/assets/config.jsonc", "assets/config.jsonc"},
+	// 1) 脚本、配置、光标、字体。
+	// 脚本每次刷新：上游可能换了动画格式（webm → webp），必须拿到新脚本
+	// 才能知道该下载哪种素材。配置已存在时保留（可能被用户自定义过），
+	// 缺失才下载；新脚本对旧配置里的动画名向后兼容。
+	must := []struct {
+		urlPath, rel string
+		force        bool
+	}{
+		{"/dsh-pet.standalone.js", "dsh-pet.standalone.js", true},
+		{"/assets/config.jsonc", "assets/config.jsonc", false},
 	}
 	for _, m := range must {
-		if err := f.get(m.urlPath, m.rel); err != nil {
+		if err := f.get(m.urlPath, m.rel, m.force); err != nil {
 			return res, fmt.Errorf("下载 %s 失败: %w", m.rel, err)
 		}
 	}
+	script, err := os.ReadFile(filepath.Join(dir, "dsh-pet.standalone.js"))
+	if err != nil {
+		return res, fmt.Errorf("读取脚本失败: %w", err)
+	}
+	assetDir, assetExt := AssetFormat(script)
+	logf("动画素材格式：assets/%s/*%s（按 dsh-pet.standalone.js 判定）", assetDir, assetExt)
+
 	for _, p := range []string{"cursor-grab.png", "cursor-grabbing.png"} {
-		if err := f.get("/assets/pic/"+p, "assets/pic/"+p); err != nil {
+		if err := f.get("/assets/pic/"+p, "assets/pic/"+p, false); err != nil {
 			logf("下载光标失败 %s: %v", p, err)
 		}
 	}
 	font := "上首软糖体.ttf"
-	if err := f.get("/assets/fonts/"+url.PathEscape(font), "assets/fonts/"+font); err != nil {
+	if err := f.get("/assets/fonts/"+url.PathEscape(font), "assets/fonts/"+font, false); err != nil {
 		logf("下载字体失败: %v", err)
 	}
 
@@ -72,7 +87,7 @@ func Fetch(dir, base string, logf func(format string, args ...any)) (Result, err
 	sem := make(chan struct{}, 4)
 	var wg sync.WaitGroup
 	for _, name := range names {
-		rel := "assets/webm/" + name + ".webm"
+		rel := "assets/" + assetDir + "/" + name + assetExt
 		if fileExists(filepath.Join(dir, filepath.FromSlash(rel))) {
 			mu.Lock()
 			res.Skipped++
@@ -84,7 +99,7 @@ func Fetch(dir, base string, logf func(format string, args ...any)) (Result, err
 		go func(name, rel string) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			err := f.get("/assets/webm/"+url.PathEscape(name)+".webm", rel)
+			err := f.get("/assets/"+assetDir+"/"+url.PathEscape(name)+assetExt, rel, false)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -95,6 +110,10 @@ func Fetch(dir, base string, logf func(format string, args ...any)) (Result, err
 		}(name, rel)
 	}
 	wg.Wait()
+	// 一个动画都没拿到时明确报错：发版流水线据此中止，避免带着空白看板娘发布。
+	if res.Added == 0 && res.Skipped == 0 {
+		return res, fmt.Errorf("没有下载到任何动画文件（assets/%s 下共检查 %d 个候选）", assetDir, len(names))
+	}
 	logf("完成：新增 %d，已存在 %d，缺失/跳过 %d，目录 %s", res.Added, res.Skipped, res.Failed, dir)
 	return res, nil
 }
@@ -110,9 +129,23 @@ func fileExists(p string) bool {
 	return err == nil && fi.Size() > 0
 }
 
-func (f *fetcher) get(urlPath, rel string) error {
+// AssetFormat 按 dsh-pet.standalone.js 内容判定动画目录与扩展名。
+// 上游 2026-11 起把动画从 assets/webm/*.webm 换成带透明通道的
+// assets/webp/*.webp；以脚本实际请求的目录为准，未来再换格式也不必改下载器。
+func AssetFormat(script []byte) (dir, ext string) {
+	switch {
+	case bytes.Contains(script, []byte("assets/webp/")):
+		return "webp", ".webp"
+	case bytes.Contains(script, []byte("assets/webm/")):
+		return "webm", ".webm"
+	default:
+		return "webp", ".webp"
+	}
+}
+
+func (f *fetcher) get(urlPath, rel string, force bool) error {
 	dst := filepath.Join(f.dir, filepath.FromSlash(rel))
-	if fileExists(dst) {
+	if !force && fileExists(dst) {
 		return nil
 	}
 	req, err := http.NewRequest(http.MethodGet, f.base+urlPath, nil)

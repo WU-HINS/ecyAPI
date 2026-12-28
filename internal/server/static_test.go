@@ -164,3 +164,57 @@ func TestStaticVersionChanges(t *testing.T) {
 		t.Fatalf("素材变化后版本号应变化，仍是 %s", v1)
 	}
 }
+
+// TestIndexStaticWebpOverrides 磁盘上的 WebP 动画可直接访问（2026-11 上游素材格式）。
+func TestIndexStaticWebpOverrides(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "assets", "webp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "webp", "待机呼吸休闲.webp"), []byte("WEBPDATA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := newStaticServer(t, dir)
+	rec := get(t, s, "/@index/assets/webp/待机呼吸休闲.webp")
+	if rec.Code != http.StatusOK || rec.Body.String() != "WEBPDATA" {
+		t.Fatalf("磁盘 webp 资源未生效: %d %q", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "image/webp" {
+		t.Fatalf("Content-Type=%q", ct)
+	}
+}
+
+// TestStaticVersionTracksWebpAndScript 新增 webp 动画或脚本变化后，版本号必须变化
+// （否则带 immutable 的缓存 URL 会继续命中旧脚本/旧素材）。
+func TestStaticVersionTracksWebpAndScript(t *testing.T) {
+	dir := t.TempDir()
+	s1 := newStaticServer(t, dir)
+	v1 := s1.staticVersion
+
+	if err := os.MkdirAll(filepath.Join(dir, "assets", "webp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "webp", "a.webp"), []byte("AAAA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s2 := newStaticServer(t, dir)
+	if s2.staticVersion == v1 {
+		t.Fatalf("新增 webp 后版本号应变化，仍是 %s", v1)
+	}
+
+	script := filepath.Join(dir, "dsh-pet.standalone.js")
+	if err := os.WriteFile(script, []byte("var v = 1;"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s3 := newStaticServer(t, dir)
+	if s3.staticVersion == s2.staticVersion {
+		t.Fatalf("脚本变化后版本号应变化，仍是 %s", s2.staticVersion)
+	}
+	if err := os.WriteFile(script, []byte("var v = 2;"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s4 := newStaticServer(t, dir)
+	if s4.staticVersion == s3.staticVersion {
+		t.Fatalf("脚本内容变化后版本号应变化，仍是 %s", s3.staticVersion)
+	}
+}

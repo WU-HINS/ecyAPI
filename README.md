@@ -44,9 +44,9 @@ go build -o ecyapi ./cmd/server
 
 | 资源 | 位置 | 体积 |
 | --- | --- | --- |
-| 脚本 `dsh-pet.standalone.js` | 内置（编译进二进制） | 46 KB |
+| 脚本 `dsh-pet.standalone.js` | 内置（编译进二进制） | 48 KB |
 | 配置 `assets/config.jsonc`、光标、字体 | 内置 | ~4 MB |
-| 动画 `assets/webm/*.webm`（99 个） | 磁盘 `ECY_STATIC_DIR`（默认 `data/static`） | ~50 MB |
+| 动画 `assets/webp/*.webp`（114 个，上游 2026-11 起由 webm 改为带透明通道的动画 WebP） | 磁盘 `ECY_STATIC_DIR`（默认 `data/static`）；Docker 镜像内置于 `/app/static` | ~83 MB |
 
 服务端按 **磁盘优先、内置兜底** 提供 `/@index/*`，并且页面引用的是**带版本前缀**的地址：
 
@@ -55,7 +55,7 @@ go build -o ecyapi ./cmd/server
 /@index/dsh-pet.standalone.js               → Cache-Control: public, max-age=604800
 ```
 
-版本号取「内置资源内容 + 磁盘素材名/大小/mtime」的摘要，**素材或程序一变，前缀就变**，
+版本号取「内置资源内容 + 磁盘上的脚本/配置内容 + 动画素材名/大小/mtime」的摘要，**素材或程序一变，前缀就变**，
 所以 CDN 可以放心吃满 7 天缓存（默认值，可用 `ECY_STATIC_MAX_AGE` 调）。不带前缀的地址照旧可用，
 只是没有 `immutable`。
 
@@ -67,7 +67,9 @@ go build -o ecyapi ./cmd/server
   ecyapi -fetch-assets        # 服务端内置：下载到 ECY_STATIC_DIR 后退出（Docker 里最方便）
   ```
 
-  已存在的文件会跳过，可重复执行；下载失败（比如分组标题被误当动画名）会跳过并计数。
+  脚本每次刷新到上游最新版（以便跟随上游的素材格式变化，例如 webm → webp）；配置已存在时
+  保留（避免覆盖自定义），缺失才下载。动画文件已存在则跳过，可重复执行；下载失败
+  （比如分组标题被误当动画名）会跳过并计数，一个动画都没下载到时会报错退出，发版流水线据此中止。
 
 想换目录就设 `ECY_STATIC_DIR`，把下载结果和这个变量指到同一处即可。
 
@@ -548,11 +550,11 @@ Release 会产出三类文件：
 
 | 文件 | 内容 |
 | --- | --- |
-| `ecyapi-<版本>-linux-<arch>.tar.gz` | **完整包**：`ecyapi` 二进制 + `data/static`（脚本/配置/字体/99 个动画）+ README，解压即用 |
+| `ecyapi-<版本>-linux-<arch>.tar.gz` | **完整包**：`ecyapi` 二进制 + `data/static`（脚本/配置/字体/114 个 webp 动画）+ README，解压即用 |
 | `ecyapi-<版本>-linux-<arch>` | 裸二进制（不含素材，适合自己挂卷） |
 | `ecyapi-<版本>-static-assets.tar.gz` | 单独的素材包（给已有部署补素材） |
 
-Docker 镜像里也内置了素材（`/app/data/static`），不用额外挂载。
+Docker 镜像里也内置了素材（镜像层 `/app/static`，容器启动时同步到 `/app/data/static`），不用额外挂载。
 
 本地打同样的包：
 
@@ -560,7 +562,7 @@ Docker 镜像里也内置了素材（`/app/data/static`），不用额外挂载�
 make dist VERSION=v1.0.3     # 产物在 dist/ecyapi-v1.0.3-linux-amd64.tar.gz
 ```
 
-素材由 `tools/fetchassets` 从上游一次性拉取（约 50 MB，过程可重复执行、自动跳过已有文件）。
+素材由 `tools/fetchassets` 从上游拉取（约 87 MB，过程可重复执行、自动跳过已有动画）。
 
 
 需要 Go 1.27+ 与 C 工具链（`?w=` 缩略图依赖 libwebp，通过 CGO 链接）。三种构建方式：
@@ -597,7 +599,8 @@ go test -run XXX -bench . ./internal/...              # 基准测试
 
 ## Docker
 
-镜像里素材分两处，启动时自动同步：
+镜像构建时会用 `tools/fetchassets` 把上游最新脚本、配置与动画（当前为 `assets/webp/*.webp`）放进 `/app/static`；
+容器里素材分两处，启动时自动同步：
 
 | 路径 | 作用 |
 | --- | --- |
@@ -778,7 +781,7 @@ ECY_ORI_INDEX=0   # 需要退回旧行为时设置
 | --- | --- |
 | 目录树 | 分类层级展开、搜索、数量角标；含主库 / 附加库（`/lib/<库名>`）/ 虚拟分组 |
 | 瀑布流 | CSS 多列布局 + 无限滚动，骨架占位 |
-| 灯箱 | 左右切换、键盘 `← → Esc`、复制原图链接 |
+| 灯箱 | 100% 时按当前设备视口等比完整显示（竖图/横图不裁切）；滚轮 / `+` `-` / 双击 / 触控双指缩放 100%–800%，放大后可拖拽平移；左右切换、键盘 `← → Esc`、复制原图链接 |
 | 方向筛选 | 全部 / 横 / 竖 |
 | 深链 | `/img?category=风景`、`/img?group=<分组名>` |
 

@@ -68,7 +68,7 @@ type Config struct {
 	// 超时则先启动服务、扫描在后台继续；0 表示等扫描完成再启动。
 	StartupWaitSeconds int
 	// StaticDir /@index/* 的磁盘资源目录（ECY_STATIC_DIR，默认 data/static）。
-	// 看板娘的动画 webm 等大文件放这里；为空或不存在的文件回落到二进制内置资源。
+	// 看板娘的动画（上游现为 webp，兼容 webm）等大文件放这里；为空或不存在的文件回落到二进制内置资源。
 	StaticDir string
 	// ActivityLogSeconds 每 N 秒输出一行「当前活跃任务 + 占用」日志（ECY_ACTIVITY_LOG_SECONDS，默认 3）。
 	// 只在有活跃任务或内存偏高时输出；0 表示关闭。

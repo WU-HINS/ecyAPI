@@ -28,6 +28,7 @@
  *   zIndex      根节点 z-index（默认 9999）
  *   minViewport 小屏隐藏阈值 {width,height}（默认 {width:768,height:600}，视口小于该值时看板娘隐藏且暂停活动；传 0 禁用）
  *   awaitLoad   等待宿主页面完全加载（window load 事件）后再拉取素材初始化（默认 false；外部网站接入建议传 true，避免抢占宿主首屏带宽）
+ *   素材统一为带透明通道的动画 WebP（assets/webp/，320×180 / 12fps / 10s 循环），无需浏览器支持 VP9-alpha
  */
 (function (global) {
   'use strict';
@@ -38,7 +39,8 @@
   var HIT_BOX = { x0: 200, y0: 50, x1: 440, y1: 335 };
   var DRAG_THRESHOLD = 5;
   var PET_REF_WIDTH = 462;
-  var THUMB_EXT = '.webm';
+  var ANIM_EXT = '.webp';
+  var ANIM_DURATION_SEC = 10;
   var BUBBLE_DURATION_MS = 10 * 1000;
 
   /* ==================== 物理参数（原 shared/physics.ts） ==================== */
@@ -77,11 +79,11 @@
       '.dsh-pet-root[data-corner="top-right"]{right:var(--dsh-pet-mx,24px);top:var(--dsh-pet-my,0)}',
       '.dsh-pet-root[data-corner="top-left"]{left:var(--dsh-pet-mx,24px);top:var(--dsh-pet-my,0)}',
       '.dsh-pet-stage{position:relative;width:var(--dsh-pet-size,462px);height:calc(var(--dsh-pet-size,462px)*9/16);pointer-events:none}',
-      '.dsh-pet-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;opacity:0;transition:opacity .18s ease;transform-origin:center}',
-      '.dsh-pet-video.is-front{opacity:1}',
+      '.dsh-pet-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;opacity:0;transition:opacity .18s ease;transform-origin:center}',
+      '.dsh-pet-img.is-front{opacity:1}',
       '.dsh-pet-hit{position:absolute;pointer-events:auto;cursor:url("' + assetRoot + '/assets/pic/cursor-grab.png") 16 16, grab;z-index:1}',
       '.dsh-pet-hit.dragging{cursor:url("' + assetRoot + '/assets/pic/cursor-grabbing.png") 16 16, grabbing}',
-      '@media (prefers-reduced-motion: reduce){.dsh-pet-video{transition:none}}',
+      '@media (prefers-reduced-motion: reduce){.dsh-pet-img{transition:none}}',
       '.dsh-pet-root.dsh-pet-hidden{display:none !important}',
       '@media (max-width:768px),(max-height:600px){.dsh-pet-root.dsh-pet-auto-hide{display:none !important}}',
       // 气泡
@@ -398,6 +400,41 @@
     '要不要点个奶茶？', '嗯……接下来做什么呢', '工作辛苦了！', '陪我玩一会儿嘛'
   ];
 
+  /* ---------- 播放时钟 ----------
+   * 动画 WebP 没有 media 事件，用单调时钟模拟 currentTime / ended，
+   * 供「播完切换动作」与「屏幕漫游插值」使用。
+   */
+  function PlayClock(duration) {
+    this.duration = duration;
+    this.startedAt = performance.now();
+    this.elapsed = 0;
+    this.paused = false;
+    this.loop = true;
+  }
+  PlayClock.prototype.reset = function (loop) {
+    this.startedAt = performance.now();
+    this.elapsed = 0;
+    this.paused = false;
+    this.loop = !!loop;
+  };
+  PlayClock.prototype.time = function () {
+    var t = this.paused
+      ? this.elapsed
+      : (performance.now() - this.startedAt) / 1000 + this.elapsed;
+    if (this.loop && this.duration > 0) return t % this.duration;
+    return Math.min(t, this.duration);
+  };
+  PlayClock.prototype.pause = function () {
+    if (this.paused) return;
+    this.elapsed = (performance.now() - this.startedAt) / 1000 + this.elapsed;
+    this.paused = true;
+  };
+  PlayClock.prototype.resume = function () {
+    if (!this.paused) return;
+    this.startedAt = performance.now();
+    this.paused = false;
+  };
+
   /* ==================== 宠物实例 ==================== */
   function Pet(opts, cfg) {
     this.opts = opts;
@@ -463,13 +500,14 @@
     stage.className = 'dsh-pet-stage';
     stage.style.transform = 'translateY(' + this.bottomPad + 'px)';
 
-    var videoA = document.createElement('video');
-    var videoB = document.createElement('video');
-    [videoA, videoB].forEach(function (v) {
-      v.muted = true; v.autoplay = true; v.playsInline = true;
-      v.className = 'dsh-pet-video';
+    var imgA = document.createElement('img');
+    var imgB = document.createElement('img');
+    [imgA, imgB].forEach(function (im) {
+      im.className = 'dsh-pet-img';
+      im.alt = '';
+      im.decoding = 'async';
     });
-    videoA.classList.add('is-front');
+    imgA.classList.add('is-front');
 
     var hit = document.createElement('div');
     hit.className = 'dsh-pet-hit';
@@ -482,15 +520,17 @@
     var bubble = document.createElement('div');
     bubble.className = 'dsh-pet-bubble';
 
-    stage.appendChild(videoA);
-    stage.appendChild(videoB);
+    stage.appendChild(imgA);
+    stage.appendChild(imgB);
     stage.appendChild(hit);
     root.appendChild(bubble);
     root.appendChild(stage);
     document.body.appendChild(root);
 
     this.root = root; this.stage = stage; this.hit = hit; this.bubble = bubble;
-    this.videos = [videoA, videoB];
+    this.imgs = [imgA, imgB];
+    this.clock = new PlayClock(ANIM_DURATION_SEC);
+    this._endTimer = null;
   };
 
   /* ---------- 小屏（移动端）隐藏 ---------- */
@@ -524,8 +564,8 @@
     this._smallScreen = on;
     this.root.classList.toggle('dsh-pet-hidden', on);
     if (on) {
-      // 进入小屏：暂停视频 / 漫游 / 甩抛，隐藏气泡与菜单
-      this.videos.forEach(function (v) { v.pause(); });
+      // 进入小屏：暂停时钟 / 漫游 / 甩抛，隐藏气泡与菜单
+      this.clock.pause();
       this._stopMove(); this._stopThrow(); this._stopDragFollow();
       if (this.bubbleTimer !== null) {
         window.clearTimeout(this.bubbleTimer);
@@ -534,12 +574,12 @@
       }
       if (this.menuMount) this.menuMount.close();
     } else {
-      // 回到大屏：恢复播放
-      this.videos.forEach(function (v) { v.play().catch(function () {}); });
+      // 回到大屏：恢复时钟
+      this.clock.resume();
     }
   };
 
-  Pet.prototype._frontEl = function () { return this.videos[this.front]; };
+  Pet.prototype._frontEl = function () { return this.imgs[this.front]; };
 
   Pet.prototype._switchTo = function (next, nextOnce) {
     if (!next) return;
@@ -555,42 +595,49 @@
     }
     var gen = ++this.gen;
     this.pending = { anim: next, once: nextOnce, gen: gen };
-    var el = this.videos[this.front === 0 ? 1 : 0];
-    el.src = this.opts.assetRoot + '/assets/webm/' + encodeURIComponent(next) + THUMB_EXT;
-    el.onerror = function () {
-      console.error('[dsh-pet] 动画加载失败：' + el.currentSrc +
-        '（检查 assetRoot 是否可访问 / 是否被 CORS 拦截）');
-    };
-    el.loop = !nextOnce;
-    el.muted = true;
-    el.autoplay = true;
-    el.playsInline = true;
-    el.onended = nextOnce ? function (e) { self._handleEnded(e); } : null;
-    el.load();
+    if (this._endTimer !== null) { window.clearTimeout(this._endTimer); this._endTimer = null; }
+    var idx = this.front === 0 ? 1 : 0;
+    var img = this.imgs[idx];
+    var src = this.opts.assetRoot + '/assets/webp/' + encodeURIComponent(next) + ANIM_EXT;
+
     function onReady() {
-      el.removeEventListener('loadeddata', onReady);
+      img.onload = null;
       if (self._destroyed || !self.pending || self.pending.gen !== gen) return;
-      var old = self._frontEl();
-      el.classList.add('is-front');
-      if (old && old !== el) {
-        old.classList.remove('is-front');
-        old.onended = null;
-        old.pause();
-      }
-      self.front = self.front === 0 ? 1 : 0;
+      self.imgs.forEach(function (im) { im.classList.remove('is-front'); });
+      img.classList.add('is-front');
+      self.front = idx;
       self.pending = null;
       self.anim = next;
       self.once = nextOnce;
-      el.style.transform = self.facing === 'right' ? 'scaleX(-1)' : '';
-      el.play().catch(function () {});
+      img.style.transform = self.facing === 'right' ? 'scaleX(-1)' : '';
+      self.clock.reset(!nextOnce);
+      if (nextOnce) {
+        // 动画 WebP 无 ended 事件，按固定 10s 周期推进动画链
+        self._endTimer = window.setTimeout(function () {
+          self._endTimer = null;
+          if (self._destroyed || self.gen !== gen) return;
+          if (!img.classList.contains('is-front')) return;
+          self._handleEnded({ currentTarget: img });
+        }, ANIM_DURATION_SEC * 1000);
+      }
       if (self.pendingSquash) {
         self.pendingSquash = false;
-        self._startSquash(el);
+        self._startSquash(self._frontEl());
       }
-      if (self.pendingMove) self._startMoveDrive(el);
+      if (self.pendingMove) self._startMoveDrive();
     }
-    el.addEventListener('loadeddata', onReady);
-    if (el.readyState >= 2) onReady();
+
+    img.onerror = function () {
+      console.error('[dsh-pet] 动画加载失败：' + src + '（检查 assetRoot / assets/webp 是否完整上传）');
+      if (self.pending && self.pending.gen === gen) self.pending = null;
+    };
+    if (img.getAttribute('src') === src && img.complete && img.naturalWidth) {
+      onReady(); // 同一槽重复播放同名动作：素材已在缓存，直接切换
+    } else {
+      img.onload = onReady;
+      img.src = src;
+      if (img.complete && img.naturalWidth) onReady();
+    }
   };
 
   /* ---------- 动画链：播完按权重选下一个 ---------- */
@@ -663,17 +710,17 @@
     this.root.dataset.corner = '';
   };
 
-  Pet.prototype._startMoveDrive = function (el) {
+  Pet.prototype._startMoveDrive = function () {
     var pm = this.pendingMove;
     if (!pm || this.moveRaf !== null) return;
     this.pendingMove = null;
     var self = this;
-    var duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 10.09;
+    var duration = this.clock.duration;
     var travelWindow = Math.max(0.1, duration - pm.leadSec - pm.tailSec);
     var token = ++this.moveToken;
     function step() {
       if (self._destroyed || self.moveToken !== token) return;
-      var t = el.currentTime || 0;
+      var t = self.clock.time();
       var W = window.innerWidth, H = window.innerHeight;
       var ratioX;
       if (t <= pm.leadSec) ratioX = pm.startRatio;
@@ -1020,7 +1067,10 @@
     if (this.whisperTimer !== null) window.clearInterval(this.whisperTimer);
     if (this._justDraggedTimer !== null) window.clearTimeout(this._justDraggedTimer);
     if (this.menuMount) this.menuMount.close();
-    this.videos.forEach(function (v) { v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); });
+    if (this._endTimer !== null) { window.clearTimeout(this._endTimer); this._endTimer = null; }
+    this.imgs.forEach(function (im) {
+      im.onload = null; im.onerror = null; im.removeAttribute('src');
+    });
     this.root.remove();
   };
 
