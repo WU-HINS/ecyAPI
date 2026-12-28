@@ -940,6 +940,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/logs/delete", s.handleAdminLogDelete)
 	mux.HandleFunc("POST /admin/endpoints/reorder", s.handleAdminEndpointsReorder)
 	mux.HandleFunc("GET /admin/data", s.handleAdminData)
+	// 后台「文件管理」：直接按磁盘目录浏览主图库/附加图库（含不合规目录名）
+	mux.HandleFunc("GET /admin/files/tree", s.handleAdminFilesTree)
+	mux.HandleFunc("GET /admin/files/list", s.handleAdminFilesList)
+	mux.HandleFunc("GET /admin/files/raw", s.handleAdminFilesRaw)
+	mux.HandleFunc("POST /admin/files/delete", s.handleAdminFilesDelete)
 	mux.HandleFunc("POST /admin/cache/clear", s.handleAdminCacheClear)
 	mux.HandleFunc("POST /admin/cache/prewarm", s.handleAdminCachePrewarm)
 	mux.HandleFunc("GET /admin/cache/status", s.handleAdminCacheStatus)

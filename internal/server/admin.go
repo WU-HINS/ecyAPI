@@ -68,6 +68,14 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	for _, t := range tables {
 		catList = append(catList, cat{Name: t, Count: counts[t], Hide: hidden[t]})
 	}
+	// 「图片管理」只按主图库分类上传/删除（旧接口没有多图库命名空间支持）；
+	// 附加图库的目录与文件统一由新的「文件管理」按磁盘路径管理。
+	imageCatList := make([]cat, 0, len(catList))
+	for _, c := range catList {
+		if lib, _ := store.StripNamespace(c.Name); lib == "" {
+			imageCatList = append(imageCatList, c)
+		}
+	}
 
 	s.mu.RLock()
 	epList := make([]epItem, 0, len(s.endpoints))
@@ -92,6 +100,7 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderAdmin(w, map[string]any{
 		"Authed":       true,
 		"Tables":       catList,
+		"ImageTables":  imageCatList,
 		"Endpoints":    epList,
 		"SortItems":    s.sortItems(epList),
 		"ScanWarnings": store.ScanWarnings(s.st),
