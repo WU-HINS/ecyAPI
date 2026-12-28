@@ -6,6 +6,7 @@
 <title>管理后台 · ecyAPI</title>
 <style>
 :root{
+  color-scheme:light;
   --bg:#f6f5f3; --panel:#fff; --panel-2:#fbfaf8; --ink:#1f2328; --ink-2:#5b6470; --ink-3:#8b94a0;
   --line:#e7e4df; --line-2:#d9d5ce; --accent:#e8663d; --accent-ink:#fff; --accent-soft:rgba(232,102,61,.12);
   --ok:#1a8a4a; --ok-soft:rgba(26,138,74,.12); --danger:#d23f31; --danger-soft:rgba(210,63,49,.1);
@@ -15,7 +16,7 @@
   --radius:14px; --radius-sm:10px; --ease:cubic-bezier(.2,.7,.2,1);
 }
 @media (prefers-color-scheme:dark){
-  :root{ --bg:#111317; --panel:#191c21; --panel-2:#15181c; --ink:#e8eaed; --ink-2:#a4adb8; --ink-3:#7c8591;
+  :root{ color-scheme:dark; --bg:#111317; --panel:#191c21; --panel-2:#15181c; --ink:#e8eaed; --ink-2:#a4adb8; --ink-3:#7c8591;
     --line:#2a2f37; --line-2:#343a44; --accent:#ff7a4d; --accent-soft:rgba(255,122,77,.16);
     --ok:#4cc38a; --ok-soft:rgba(76,195,138,.14); --danger:#ff6b5e; --danger-soft:rgba(255,107,94,.12);
     --warn:#e0a84c; --warn-soft:#241f17; --warn-line:#6b5220;
@@ -487,8 +488,8 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                     <p>分类即本地子目录，新建分类会同步在首页开通卡片与 /分类名 随机跳转接口；用 / 分级即建多级子目录（当前上限 <b>{{.MaxDepth}}</b> 段，由 <code>ECY_MAX_DEPTH</code> 控制）。直接把图片文件夹放进 data/categories/ 也会被自动识别，<b>URL 无需建栏目即可访问</b>（目录即接口）。</p>
                 </div>
                 {{- if .ScanWarnings}}
-                <div class="panel" style="border-color:#f0c36d;background:#fffaf0">
-                    <h3 style="color:#8a5a00">有 {{len .ScanWarnings}} 个子目录未载入为分类</h3>
+                <div class="panel" style="border-color:var(--warn-line);background:var(--warn-soft)">
+                    <h3 style="color:var(--warn)">有 {{len .ScanWarnings}} 个子目录未载入为分类</h3>
                     <p class="field-desc" style="margin-top:2px">目录名需符合「字母开头，仅字母/数字/下划线，每段 ≤64 字符」；符号链接必须指向目录且不能回环。修正后约 3 秒自动生效，或重启服务。</p>
                     <ul style="margin:8px 0 0 18px;line-height:1.9;font-size:13px;color:var(--ink-2)">
                         {{- range .ScanWarnings}}<li><code>{{.}}</code></li>{{end}}
@@ -707,8 +708,8 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                         </div>
                     </form>
                     <div id="prewarmBox" style="display:none;margin-top:14px">
-                        <div style="height:8px;border-radius:6px;background:#eceef2;overflow:hidden">
-                            <div id="prewarmBar" style="height:100%;width:0;background:var(--accent,#0f8b8d);transition:width .3s"></div>
+                        <div style="height:8px;border-radius:6px;background:var(--line);overflow:hidden">
+                            <div id="prewarmBar" style="height:100%;width:0;background:var(--accent);transition:width .3s"></div>
                         </div>
                         <p id="prewarmText" class="field-desc" style="margin-top:8px"></p>
                         <form action="/admin/cache/cancel" method="post" style="margin-top:8px" data-async data-done="cache">
@@ -989,7 +990,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                             <label for="sso_callback">回调地址（Redirect URI，在 IdP 后台登记这个）</label>
                             <div style="display:flex;gap:8px">
                                 <input type="text" id="sso_callback" value="{{.SSORedirect}}" readonly
-                                       style="background:#f8f8f9;font-family:ui-monospace,monospace;font-size:12.5px">
+                                       style="background:var(--panel-2);font-family:ui-monospace,monospace;font-size:12.5px">
                                 <button type="button" class="btn" onclick="copySSOCallback()">复制</button>
                             </div>
                             <span class="field-desc">
@@ -1011,7 +1012,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
                                     <option value="oauth" {{if eq .SSO.Mode "oauth"}}selected{{end}}>强制 OAuth2</option>
                                 </select></div>
                             <div class="field"><label>最近一次判定</label>
-                                <input type="text" value="{{if .SSO.DetectedMode}}{{.SSO.DetectedMode}}{{else}}尚未登录过{{end}}" readonly style="background:#f8f8f9"></div>
+                                <input type="text" value="{{if .SSO.DetectedMode}}{{.SSO.DetectedMode}}{{else}}尚未登录过{{end}}" readonly style="background:var(--panel-2)"></div>
                         </div>
                         <div class="field" style="line-height:2">
                             <label style="display:flex;align-items:center;gap:8px;font-weight:400">
