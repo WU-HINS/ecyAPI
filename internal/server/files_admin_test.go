@@ -226,6 +226,9 @@ func TestAdminFilesDefaultNoAggregate(t *testing.T) {
 	if direct.Items[0].Path != "人物/p1.png" {
 		t.Fatalf("路径 = %q", direct.Items[0].Path)
 	}
+	if direct.Items[0].Width <= 0 || direct.Items[0].Height <= 0 {
+		t.Fatalf("列表应返回图片宽高用于预先占位: %+v", direct.Items[0])
+	}
 
 	agg := filesList(t, s, cookie, url.Values{"root": {""}, "dir": {"人物"}, "aggregate": {"1"}})
 	if agg.Total != 3 || len(agg.Items) != 3 {
@@ -425,5 +428,48 @@ func TestAdminFilesAuth(t *testing.T) {
 		if rec := filesReq(t, s, nil, "GET", target, nil); rec.Code != http.StatusUnauthorized {
 			t.Fatalf("%s 未登录状态码 = %d", target, rec.Code)
 		}
+	}
+}
+
+// TestAdminFilesInvalidDirsStayOutOfGallery 不合规目录只在文件管理可见，
+// 不会进入图库分类树，也不能通过图库分类接口访问（不污染 /api/tree 与分类索引）。
+func TestAdminFilesInvalidDirsStayOutOfGallery(t *testing.T) {
+	s, cookie, _, _ := newFilesAdminServer(t)
+
+	// 文件管理树必须能看到不合规目录
+	resp := filesTree(t, s, cookie)
+	main := findFileRoot(t, resp, "")
+	have := map[string]bool{}
+	for _, n := range main.Children {
+		have[n.Name] = true
+	}
+	for _, name := range []string{".Trash", "bad?name"} {
+		if !have[name] {
+			t.Fatalf("文件管理树缺少 %q: %v", name, have)
+		}
+	}
+
+	// 图库分类树（store 索引）不应出现它们
+	rec, body := getJSON(t, s, "/api/tree")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/api/tree 状态码 = %d", rec.Code)
+	}
+	for _, bad := range []string{".Trash", "bad?name"} {
+		if strings.Contains(string(body), bad) {
+			t.Fatalf("图库分类树被不合规目录污染（出现 %q）: %s", bad, body)
+		}
+	}
+	// 也不能作为分类被图库 API 查到
+	for _, cat := range []string{".Trash", "bad?name"} {
+		q := url.Values{"category": {cat}}.Encode()
+		rec, _ := getJSON(t, s, "/api/images?"+q)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("不合规目录 %q 不应被图库 API 识别，状态码 %d", cat, rec.Code)
+		}
+	}
+	// 正常分类不受影响
+	q := url.Values{"category": {"人物"}}.Encode()
+	if rec, _ := getJSON(t, s, "/api/images?"+q); rec.Code != http.StatusOK {
+		t.Fatalf("正常分类应可访问，状态码 %d", rec.Code)
 	}
 }
