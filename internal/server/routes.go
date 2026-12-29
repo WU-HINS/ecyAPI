@@ -85,6 +85,10 @@ type Server struct {
 	icpURL string
 	logs   []string
 
+	// Umami 统计（可选，站点设置里填写；两项都非空时才注入公开页）
+	umamiScript    string
+	umamiWebsiteID string
+
 	// access 异步访问日志（/pic 大流量请求不记录）。
 	access *accessLog
 
@@ -277,7 +281,8 @@ func New(cfg config.Config) (*Server, error) {
 			return false
 		},
 		// RichText 允许首页文案使用白名单内的少量 HTML 标签（如 <br> 换行）。
-		"RichText": renderRichText,
+		"RichText":     renderRichText,
+		"UmamiSnippet": func() template.HTML { return template.HTML(s.umamiSnippetHTML()) },
 	}
 	go s.sweepSessionsLoop()
 	go s.previewWorker()
@@ -561,11 +566,13 @@ func marshalEndpointsLocked(eps []endpoint) ([]byte, error) {
 // ---------------------------------------------------------------- 站点设置持久化
 
 type settingsJSON struct {
-	BaseURL string `json:"base_url"`
-	Slogan  string `json:"slogan,omitempty"`
-	Share   string `json:"share,omitempty"`
-	ICP     string `json:"icp,omitempty"`
-	ICPURL  string `json:"icp_url,omitempty"`
+	BaseURL        string `json:"base_url"`
+	Slogan         string `json:"slogan,omitempty"`
+	Share          string `json:"share,omitempty"`
+	ICP            string `json:"icp,omitempty"`
+	ICPURL         string `json:"icp_url,omitempty"`
+	UmamiScript    string `json:"umami_script,omitempty"`
+	UmamiWebsiteID string `json:"umami_website_id,omitempty"`
 }
 
 // loadSettings 读取站点设置；文件中已保存的域名优先于环境变量，文案覆盖默认值。
@@ -596,17 +603,25 @@ func (s *Server) loadSettings() error {
 	if v := normalizeICPURL(cfg.ICPURL); v != "" {
 		s.icpURL = v
 	}
+	if v := strings.TrimSpace(cfg.UmamiScript); v != "" {
+		s.umamiScript = v
+	}
+	if v := strings.TrimSpace(cfg.UmamiWebsiteID); v != "" {
+		s.umamiWebsiteID = v
+	}
 	return nil
 }
 
 func (s *Server) saveSettings() error {
 	s.mu.RLock()
 	cfg := settingsJSON{
-		BaseURL: s.baseURL,
-		Slogan:  s.slogan,
-		Share:   s.share,
-		ICP:     s.icp,
-		ICPURL:  s.icpURL,
+		BaseURL:        s.baseURL,
+		Slogan:         s.slogan,
+		Share:          s.share,
+		ICP:            s.icp,
+		ICPURL:         s.icpURL,
+		UmamiScript:    s.umamiScript,
+		UmamiWebsiteID: s.umamiWebsiteID,
 	}
 	s.mu.RUnlock()
 	data, err := json.MarshalIndent(cfg, "", "  ")
@@ -938,6 +953,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /admin/binding", s.handleAdminBinding)
 	mux.HandleFunc("POST /admin/roots", s.handleAdminRoots)
 	mux.HandleFunc("POST /admin/settings", s.handleAdminSettings)
+	mux.HandleFunc("POST /admin/umami", s.handleAdminUmami)
 	mux.HandleFunc("POST /admin/content", s.handleAdminContent)
 	mux.HandleFunc("POST /admin/logs/add", s.handleAdminLogAdd)
 	mux.HandleFunc("POST /admin/logs/delete", s.handleAdminLogDelete)

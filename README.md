@@ -831,3 +831,13 @@ ECY_ORI_INDEX=0   # 需要退回旧行为时设置
 - 不合规 / 超深目录只由「文件管理」按磁盘展示，不会进入 store 分类索引，也不会出现在 `/api/tree` 与图库分类中；它们的增删只影响文件本身，索引由后台重扫同步。
 
 > 「图片管理」（旧）现在只列主图库分类；附加图库与全部真实文件夹请使用「文件管理」。
+
+### Umami 统计（可选）
+
+后台「站点设置 → 统计（Umami）」可填写 Umami 脚本地址与网站 ID；两项都非空时，自动在所有公开 HTML 页面（首页 `/`、图库 `/img`、文档 `/docs`、hello 页等）的 `<head>` 注入：
+
+```html
+<script async src="https://cloud.umami.is/script.js" data-website-id="YOUR_WEBSITE_ID"></script>
+```
+
+后台页面不注入。清空两项并保存即关闭；脚本地址支持完整 http(s) URL 或以 `/` 开头的站内路径。修改配置后图库 HTML 缓存键会自动变化，不会继续返回旧页面。

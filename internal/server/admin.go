@@ -94,26 +94,29 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	baseURL := s.baseURL
 	slogan, share, icp, icpURL := s.slogan, s.share, s.icp, s.icpURL
+	umamiScript, umamiWebsiteID := s.umamiScript, s.umamiWebsiteID
 	logs := append([]string(nil), s.logs...)
 	s.mu.RUnlock()
 
 	s.renderAdmin(w, map[string]any{
-		"Authed":       true,
-		"Tables":       catList,
-		"ImageTables":  imageCatList,
-		"Endpoints":    epList,
-		"SortItems":    s.sortItems(epList),
-		"ScanWarnings": store.ScanWarnings(s.st),
-		"MaxDepth":     s.cfg.MaxDepth,
-		"SSO":          s.ssoConfig(),
-		"SSORedirect":  s.ssoCallbackForRequest(r),
-		"SSOBase":      s.baseFor(r),
-		"BaseURL":      baseURL,
-		"Slogan":       slogan,
-		"Share":        share,
-		"ICP":          icp,
-		"ICPURL":       icpURL,
-		"Logs":         logs,
+		"Authed":         true,
+		"Tables":         catList,
+		"ImageTables":    imageCatList,
+		"Endpoints":      epList,
+		"SortItems":      s.sortItems(epList),
+		"ScanWarnings":   store.ScanWarnings(s.st),
+		"MaxDepth":       s.cfg.MaxDepth,
+		"SSO":            s.ssoConfig(),
+		"SSORedirect":    s.ssoCallbackForRequest(r),
+		"SSOBase":        s.baseFor(r),
+		"BaseURL":        baseURL,
+		"Slogan":         slogan,
+		"Share":          share,
+		"ICP":            icp,
+		"ICPURL":         icpURL,
+		"UmamiScript":    umamiScript,
+		"UmamiWebsiteID": umamiWebsiteID,
+		"Logs":           logs,
 	})
 }
 

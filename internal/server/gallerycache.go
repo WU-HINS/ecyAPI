@@ -16,7 +16,7 @@ import (
 
 // galleryCacheRoot 图库 HTML 缓存目录：data/preview-cache/gallery/。
 // 图库要「展示全部」，单次渲染 5 万张要 2 秒 + 8MB；渲染结果按
-// (索引代次, 隐藏集合, 抽样上限) 缓存成静态 HTML，命中时直接 sendfile，
+// (索引代次, 隐藏集合, 抽样上限, 模板摘要, Umami 配置) 缓存成静态 HTML，命中时直接 sendfile，
 // 100 并发也只占带宽，不再重复模板渲染。
 func (s *Server) galleryCacheRoot() string {
 	return filepath.Join(s.previewCacheRoot(), "gallery")
@@ -25,7 +25,7 @@ func (s *Server) galleryCacheRoot() string {
 // galleryCacheKey 计算缓存目录名与文件名。
 func (s *Server) galleryCacheKey(category string, gen uint64) (dir string, file string) {
 	h := sha1.Sum([]byte(strings.Join(s.galleryHiddenList(), "\x00")))
-	dir = fmt.Sprintf("%d-%s-%d-%s", gen, hex.EncodeToString(h[:4]), s.cfg.GalleryMax, s.templateHash)
+	dir = fmt.Sprintf("%d-%s-%d-%s-%s", gen, hex.EncodeToString(h[:4]), s.cfg.GalleryMax, s.templateHash, s.umamiCacheSignature())
 	file = category + ".html"
 	return dir, file
 }
