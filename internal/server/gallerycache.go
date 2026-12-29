@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -24,9 +25,21 @@ func (s *Server) galleryCacheRoot() string {
 // galleryCacheKey 计算缓存目录名与文件名。
 func (s *Server) galleryCacheKey(category string, gen uint64) (dir string, file string) {
 	h := sha1.Sum([]byte(strings.Join(s.galleryHiddenList(), "\x00")))
-	dir = fmt.Sprintf("%d-%s-%d", gen, hex.EncodeToString(h[:4]), s.cfg.GalleryMax)
+	dir = fmt.Sprintf("%d-%s-%d-%s", gen, hex.EncodeToString(h[:4]), s.cfg.GalleryMax, s.templateHash)
 	file = category + ".html"
 	return dir, file
+}
+
+// galleryTemplateHash 返回当前内嵌 gallery.html 的内容摘要（8 位十六进制）。
+// 模板（含前端脚本）随版本更新后，缓存目录名随之变化，旧 HTML 缓存不会被继续命中；
+// 新缓存写入时 pruneGalleryCache 会清掉旧目录。
+func galleryTemplateHash() string {
+	raw, err := templateFS.ReadFile("templates/gallery.html")
+	if err != nil {
+		return "0"
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:4])
 }
 
 // serveGalleryCache 命中则直接输出缓存并返回 true。

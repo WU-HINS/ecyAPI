@@ -81,14 +81,17 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .scroll{flex:1;overflow-y:auto;padding:16px 18px 40px;scroll-behavior:smooth}
 
 /* ---------- 瀑布流 ---------- */
-.grid{column-gap:14px;column-width:230px}
-@media (max-width:700px){.grid{column-width:150px;column-gap:10px}}
-.card{break-inside:avoid;margin:0 0 14px;border-radius:var(--radius);overflow:hidden;
+.grid{display:flex;align-items:flex-start;gap:14px}
+.gcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px}
+@media (max-width:700px){.grid{gap:10px}.gcol{gap:10px}}
+.card{margin:0;border-radius:var(--radius);overflow:hidden;
   background:var(--panel);box-shadow:var(--shadow);position:relative;cursor:zoom-in;
   transition:transform .18s ease,box-shadow .18s ease}
 .card:hover{transform:translateY(-2px);box-shadow:0 6px 16px -6px rgba(16,24,40,.25)}
-.card .ph{display:block;width:100%;background:linear-gradient(100deg,var(--hover),var(--bg),var(--hover));
-  background-size:200% 100%;animation:sk 1.2s linear infinite;min-height:120px}
+.card.no-ratio img{aspect-ratio:4 / 3}
+.card .ph{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(100deg,var(--hover),var(--bg),var(--hover));
+  background-size:200% 100%;animation:sk 1.2s linear infinite}
 @keyframes sk{0%{background-position:180% 0}100%{background-position:-20% 0}}
 .card img{display:block;width:100%;height:auto;opacity:0;transition:opacity .3s ease}
 .card img.ready{opacity:1}
@@ -310,7 +313,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
     group: body.dataset.group || '',
     ori: 'any',
     page: 0, size: 48, total: 0, pages: 0,
-    items: [], loading: false, done: false
+    items: [], loading: false, done: false, cols: null, colCount: 0
   };
 
   function toast(msg) {
@@ -365,8 +368,13 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
     img.decoding = 'async';
     if (it.width > 0 && it.height > 0) {
       img.style.aspectRatio = it.width + ' / ' + it.height;
+    } else {
+      card.classList.add('no-ratio');
     }
     img.addEventListener('load', function () {
+      if (!(it.width > 0 && it.height > 0) && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        img.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+      }
       img.classList.add('ready');
       var ph = card.querySelector('.ph');
       if (ph) { ph.remove(); }
@@ -400,17 +408,68 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
     return card;
   }
 
+  var resizeTimer = null;
+  function galleryOnResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { galleryEnsureColumns(); }, 150);
+  }
+
+  function galleryMinCol() { return window.innerWidth <= 700 ? 150 : 230; }
+  function galleryGap() { return window.innerWidth <= 700 ? 10 : 14; }
+
+  function galleryDesiredCols() {
+    var w = grid.clientWidth;
+    if (!w) { return 0; }
+    var gap = galleryGap();
+    return Math.max(1, Math.floor((w + gap) / (galleryMinCol() + gap)));
+  }
+
+  function galleryCreateColumns(n) {
+    grid.textContent = '';
+    var cols = [];
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement('div');
+      c.className = 'gcol';
+      grid.appendChild(c);
+      cols.push(c);
+    }
+    state.cols = cols;
+    state.colCount = n;
+  }
+
+  function galleryPlaceCard(card) {
+    if (!state.cols || !state.cols.length || !state.cols[0].isConnected) {
+      galleryCreateColumns(galleryDesiredCols() || 3);
+    }
+    var cols = state.cols;
+    var best = cols[0];
+    for (var i = 1; i < cols.length; i++) {
+      if (cols[i].offsetHeight < best.offsetHeight) { best = cols[i]; }
+    }
+    best.appendChild(card);
+  }
+
+  function galleryEnsureColumns(force) {
+    var n = galleryDesiredCols();
+    if (!n) { n = state.colCount || 3; }
+    if (!force && n === state.colCount && state.cols && state.cols.length && state.cols[0].isConnected) { return; }
+    var cards = Array.prototype.slice.call(grid.querySelectorAll('.card'));
+    galleryCreateColumns(n);
+    cards.forEach(function (card) { galleryPlaceCard(card); });
+  }
+
   function renderItems(list) {
-    var frag = document.createDocumentFragment();
-    list.forEach(function (it) { frag.appendChild(makeCard(it)); });
-    grid.appendChild(frag);
+    if (!state.cols || !state.cols.length || !state.cols[0].isConnected) { galleryEnsureColumns(true); }
+    list.forEach(function (it) { galleryPlaceCard(makeCard(it)); });
   }
 
   function fetchPage(reset) {
     if (state.loading) { return; }
     if (reset) {
       state.page = 0; state.items = []; state.done = false;
-      grid.innerHTML = '';
+      grid.textContent = '';
+      state.cols = null; state.colCount = 0;
+      galleryEnsureColumns(true);
       hint.hidden = true;
     }
     if (state.done) { return; }
@@ -665,6 +724,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
   window.addEventListener('resize', function () {
     if (lb.classList.contains('show')) { lbClamp(); lbApply(); }
   });
+  window.addEventListener('resize', galleryOnResize);
   lb.addEventListener('click', function (e) { if (e.target === lb) { closeLightbox(); } });
   document.addEventListener('keydown', function (e) {
     if (!lb.classList.contains('show')) { return; }

@@ -62,16 +62,18 @@ var mobileRe = regexp.MustCompile(`(?i)mobile|android|iphone|ipad|ipod|touch|sam
 
 // Server HTTP 服务。
 type Server struct {
-	cfg       config.Config
-	st        store.Store
-	admin     store.Admin
-	tpl       *template.Template
-	sessions  sync.Map // token -> expiry
-	mu        sync.RWMutex
-	endpoints []endpoint
-	epIndex   map[string]endpoint // path -> endpoint，与 endpoints 同步维护
-	dataDir   string
-	baseURL   string // 对外展示的 API 域名（含协议），留空按请求推断
+	cfg   config.Config
+	st    store.Store
+	admin store.Admin
+	tpl   *template.Template
+	// templateHash 是当前 gallery.html 的内容摘要，用于让图库页缓存键随模板变化而失效。
+	templateHash string
+	sessions     sync.Map // token -> expiry
+	mu           sync.RWMutex
+	endpoints    []endpoint
+	epIndex      map[string]endpoint // path -> endpoint，与 endpoints 同步维护
+	dataDir      string
+	baseURL      string // 对外展示的 API 域名（含协议），留空按请求推断
 
 	// 图库隐藏分类列表，后台可编辑，持久化到 data/gallery.json
 	galleryHidden []string
@@ -289,6 +291,7 @@ func New(cfg config.Config) (*Server, error) {
 		return nil, err
 	}
 	s.tpl = tpl
+	s.templateHash = galleryTemplateHash()
 	return s, nil
 }
 
